@@ -83,6 +83,8 @@
     ],
     "representation": "SINGLE_VERSION",
     "version_payload": "MISMATCH",
-    "representation_signature": "VALID"
+    "representation_signature": "VALID",
+    "representation_identity": "UNTRUSTED",
+    "sealed_context": "ABSENT"
   }
 }

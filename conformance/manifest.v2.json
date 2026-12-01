@@ -573,7 +573,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:1de24f52a1c1fec6a7278423bc67423f56344587cad03261bdc99a5da5611f25"
+      "sha256": "sha256:b3e0da9331ff897c8ea8450a58e5dc2f75117b17aa1655f66b7b451da937de5e"
     },
     {
       "id": "vd-single-version-v1",
@@ -581,7 +581,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:54acd463c9f7406163d303d4b1170d9308fe1e1ce9999098e4fc7befdf79227a"
+      "sha256": "sha256:b9e6a1a3455dab271dce42a6a004ca535afab6b382df9cda81c8c89690cec570"
     },
     {
       "id": "vd-single-version-attachment",
@@ -589,7 +589,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:6cccbb6e45ee344ab642a53a18162219601b2f79f335bcf34e41d49f2c927ab1"
+      "sha256": "sha256:52ed2d7683cd0b305c2bc1df040daf3d8913dccb7eb51bbb24281e523e80be6d"
     },
     {
       "id": "vd-sealed-context",
@@ -597,7 +597,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:c1a19a80f44c4302f31f92230b26a5f2fcf2d20500f65f64f70e13f836c2ad71"
+      "sha256": "sha256:3cbe88f2546d474f0887e4a8555dd0a8c76a914c5778fa55f93903fc1bfcfcfe"
     },
     {
       "id": "vd-sealed-context-external-target",
@@ -605,7 +605,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:c5edac7f1dd8110fde63bf027d1f4bfa07876a80d0d3c65be6b9c86a35ec64e9"
+      "sha256": "sha256:f77dd35a54021eb5f590b0b2379a073490bfe81012acd2ab3f97cf65c3ffda14"
     },
     {
       "id": "vd-sealed-context-internal-unresolved",
@@ -613,7 +613,15 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:0d3231e74dc5772b9989e4325837d6590cb49005f49c90a09c5a2d6079cdfd06"
+      "sha256": "sha256:4760f782837a2c071d179a11cd810b88df0074ada24c94dd007c2eb3921c216b"
+    },
+    {
+      "id": "vd-sealed-context-unknown-version",
+      "path": "../fixtures/vd-sealed-context-unknown-version.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:115ba53af99a1e0b69a537914b4164dfeabbdaf0c657745164631b5f72b67421"
     },
     {
       "id": "vd-complete-one-version",
@@ -623,7 +631,35 @@
         "Verifier",
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:92545a8b2b32badec192fc16bd78ece4fd0d854e49cf5fd91527fb6059eff5f4"
+      "sha256": "sha256:7a200f136758206b7da30165ed1c7cc2cf094496de2c2f1bb1e7bc10fdc8aeac"
+    },
+    {
+      "id": "vd-complete-sealed-context-valid",
+      "path": "../fixtures/vd-complete-sealed-context-valid.json",
+      "levels": [
+        "Complete Reader",
+        "Verifier",
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:3dacd8f442b864a0f2183779002d66d410f934d8a2ab4203bdb3f39c17523e0b"
+    },
+    {
+      "id": "vd-complete-sealed-context-invalid",
+      "path": "../fixtures/vd-complete-sealed-context-invalid.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:c38c2df808c98c9146410ab7841a2014b4bf04aa189b04c40d5d0ce4e06cca58"
+    },
+    {
+      "id": "vd-complete-sealed-context-unknown-version",
+      "path": "../fixtures/vd-complete-sealed-context-unknown-version.json",
+      "levels": [
+        "Complete Reader",
+        "Verifier",
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:7349915009f76045bd65c1817d4bc2ae86a2a6cf6ea622af621317b86b43626a"
     },
     {
       "id": "vd-payload-tampered",
@@ -631,7 +667,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:1fbb96a494db77b4b7938633d2ab424a311ae8fed078a07bb4593c7d82f7fa5b"
+      "sha256": "sha256:39d9963ce154561484d14a6e522a533bd6030bf2e91361bd550dfea4e654533e"
     },
     {
       "id": "vd-payload-missing-file",
@@ -639,7 +675,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:12f0b23ccee682f2f2a6caaadd155b43ae0a9aa2c6d3a03b1be207b7bc515c2d"
+      "sha256": "sha256:4f259024eab446029dddba80a4dd6db9dee9f3a180562e6906965af50b876fa6"
     },
     {
       "id": "vd-payload-extra-file",
@@ -647,7 +683,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:c2539429a5ffe68ed8d1ba6b573de92c603bad2c63667d01b683455f329d534c"
+      "sha256": "sha256:c776385352533ce60c091d13228f84deb13b5cdee9d149ae2a0c7d593f261044"
     },
     {
       "id": "vd-payload-extra-empty-directory",
@@ -655,7 +691,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:5f636e7c416b330048aa4b0f162c678d7d3735bca939e31c40927428fbbd62ec"
+      "sha256": "sha256:d345a88aeefd075f87ab6175f0ac4adcede8439842ec90bb9440f16aa7f57516"
     },
     {
       "id": "vd-objects-present",
@@ -663,7 +699,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:8d99aec7c169d8c9c38f816c672113d80d8b8ba85411367ae7239876c1e2d0f4"
+      "sha256": "sha256:10f3673aef9b8a7b0b2e605925ea1ed4a9eac9fdb0226549ed7ba054bdd3dccc"
     },
     {
       "id": "vd-metadata-present",
@@ -671,7 +707,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:03948eee0f39a100f54042f37f1b20b9a43e388f5c2a6288c733e93ca59b63c8"
+      "sha256": "sha256:fa2e48be5fa9e5446122510e69c1f673d36f69e51e5de1f953dc3f5c6117607e"
     },
     {
       "id": "vd-extra-version",
@@ -679,7 +715,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:d9ae7a93b071cba6bfba20c5ff47575a2ddceaa3f9f970496851fa523084cacc"
+      "sha256": "sha256:c8a67b93879f1853e99725c1c52ffa469522c84e3f3699e73e5b5747b0eee652"
     },
     {
       "id": "vd-wrong-version-id",
@@ -687,7 +723,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:1ee8f9e7e14fe7c5f012f713ba1cb5f215160b7e4028ff4f69049619bc9717ca"
+      "sha256": "sha256:0818ad8d4e09865d9f8ad9d419ca2d004048a1e75ecf8ac535a555d86ad3f8fd"
     },
     {
       "id": "vd-wrong-subject-digest",
@@ -695,7 +731,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:72f74c393dd3ef8309f74e2697aa8806ce9b65873733f0ac3bffe6ce3930f1e6"
+      "sha256": "sha256:9340b19f0f8968bfef061a6f6b852047e2edfb0da0bba4afbeab776942183e50"
     },
     {
       "id": "vd-attachment-modified",
@@ -703,7 +739,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:65dbd35a76fc29b0dc89571246478fa54c2279325f7ab51d2b49016e8dcc6d7b"
+      "sha256": "sha256:49ea44bb611781fdfc63936041a74d6d89c842bf82a321d7aafbc37326b9c8b3"
     },
     {
       "id": "vd-sealed-context-modified",
@@ -711,7 +747,15 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:55dd8a17378980c6eb0b65ed290b973c87f001b5d4d34060dfda607cb07d7c73"
+      "sha256": "sha256:b57d3a9868f6bc9f8a893da8ae56651b32c70ee6d08c05935958d05f1829e283"
+    },
+    {
+      "id": "vd-attachment-unknown-schema",
+      "path": "../fixtures/vd-attachment-unknown-schema.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:9deb36c6d33d6d6e238d205e372b4830ac484a5dcc33e0419cce4231f03e67db"
     },
     {
       "id": "vd-representation-signature-invalid",
@@ -719,7 +763,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:8dd5864536be665bfc2f779e00ed20a56ddcdbd68ecdd755c3f80631d34dabd3"
+      "sha256": "sha256:fe69c31395fed2cffbddc57926f7b42e1011553ee4bb9d3106fe2e02d702a29f"
     },
     {
       "id": "vd-representation-signature-absent",
@@ -727,7 +771,73 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:4a0c19a504fa04a68292fc534f23cd9f42db192f822199de4490248d95b7069e"
+      "sha256": "sha256:caccfc7aca4a1e01830c2324c246859cfe8f01af71d71e6283744ae33e829119"
+    },
+    {
+      "id": "vd-version-signature-removed",
+      "path": "../fixtures/vd-version-signature-removed.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:a4580858b990bdd0ac139d8e23976add588d5f8dcac9b6f76382ab87b0916764"
+    },
+    {
+      "id": "vd-version-unsigned-empty-ids",
+      "path": "../fixtures/vd-version-unsigned-empty-ids.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:84ce5cf9497c270c4e2d291ac62adae7726d2d35b49483bb565a124844a3e0c6"
+    },
+    {
+      "id": "vd-two-signers",
+      "path": "../fixtures/vd-two-signers.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:b649f299b7971eae00a55ffd31775937e1976206b297b937b46dca9fa281b9c2"
+    },
+    {
+      "id": "vd-two-signers-version-pinned",
+      "path": "../fixtures/vd-two-signers-version-pinned.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "trust_pins": [
+        {
+          "purpose": "version_signature",
+          "fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c"
+        }
+      ],
+      "sha256": "sha256:8f17d8da9d7301748939e705409f4285db0c2a6b5dab6df109e4a2d5faed1ddb"
+    },
+    {
+      "id": "vd-two-signers-representation-pinned",
+      "path": "../fixtures/vd-two-signers-representation-pinned.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "trust_pins": [
+        {
+          "purpose": "representation_signature",
+          "fingerprint": "sha256:eb9555414822ec14e2de270983875a00e59241b6bb6ff595e1bd7ee3e1d6c1f1"
+        }
+      ],
+      "sha256": "sha256:95f4e069f20abc49a6d33bf4490b901eba050f36de5e24bf64c2aee4b385c53a"
+    },
+    {
+      "id": "vd-same-key-version-pinned",
+      "path": "../fixtures/vd-same-key-version-pinned.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "trust_pins": [
+        {
+          "purpose": "version_signature",
+          "fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c"
+        }
+      ],
+      "sha256": "sha256:911f530e6a268937983c58e8c7de178243f6b57235779859a9971db4351b4fc2"
     },
     {
       "id": "vd-both-profiles",
@@ -735,7 +845,7 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:58bdfcf3fa3b3c0fc88c81a21b7d04e1413cc882153b3d5187ac1261b5a7eb2a"
+      "sha256": "sha256:3833a544741b1f49788ee4bafaf202fab5cdb63e523f2fd08033332ff432400a"
     },
     {
       "id": "vd-capability-stripped-extension-kept",
@@ -743,7 +853,15 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:87de2f2ce9f036f0d0fa241bfbd465c6cdfb76a9253b23cab7d9bbc55a7eb610"
+      "sha256": "sha256:bca4d9ea667f3f4f67e55ac1631a2d3a01667042bd87e41de8e022090a4e0aa2"
+    },
+    {
+      "id": "vd-capability-removed-only",
+      "path": "../fixtures/vd-capability-removed-only.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:edd569c8fed951479d25e436545fcc9c480c0a9fa49272e405e82fccbca1c08a"
     },
     {
       "id": "vd-stripped-to-core-v3",
@@ -753,7 +871,7 @@
         "Verifier",
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:80abdf1930c25619b119572e8af703e1c757fe43feb3b8e0c52c2f75d1aa5e33"
+      "sha256": "sha256:856acbadcfbb5120443fbd01adb654bd6cf4937fc8519147c64992d50418f25d"
     },
     {
       "id": "vd-stripped-to-core-v1",
@@ -763,7 +881,7 @@
         "Verifier",
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:7fa57fc14928f7f2eb92fbca608acd51d58ef7d3681b651daefb7aa3396d644f"
+      "sha256": "sha256:2e08c46961440786a7526eb90ea8c72716308aca23216c9fc5b5fcfdc65d9eae"
     },
     {
       "id": "vd-unknown-representation-schema",
@@ -771,11 +889,28 @@
       "levels": [
         "Version Delivery Verifier"
       ],
-      "sha256": "sha256:a46b9b9e6b231200ff5c3959b8552de6a7a6a1c2b3e6f87729fffc617170e925"
+      "sha256": "sha256:6be4d9252fe42cbc59d8fe6f45d05c69f5450e60dc20e1d33aecafef56f854f4"
+    },
+    {
+      "id": "vd-zip-wrapped",
+      "path": "../fixtures/vd-zip-wrapped.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:7e868343ec4cbab8edc5a6c398953336391b65ca82a4138f91a805aab490333b"
+    },
+    {
+      "id": "vd-zip-duplicate",
+      "path": "../fixtures/vd-zip-duplicate.json",
+      "levels": [
+        "Version Delivery Verifier"
+      ],
+      "sha256": "sha256:f408e7c8d3b4510b41752c8b952b39d4cfb06c0760912d13824e35ec4f3f58cc"
     }
   ],
   "vectors": [
-    "../vectors/crypto.v2.json"
+    "../vectors/crypto.v2.json",
+    "../vectors/version-delivery.v1.json"
   ],
   "writer_operations": [
     {
@@ -823,5 +958,6 @@
         ]
       }
     }
-  ]
+  ],
+  "trust_pin_policy": "A case may list trust_pins {purpose, fingerprint}; a pin authorizes only signatures of its purpose (version_signature or representation_signature). All other keys remain UNTRUSTED. No network."
 }

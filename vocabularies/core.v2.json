@@ -146,5 +146,11 @@
     "INVALID",
     "ABSENT",
     "NOT_CHECKED"
+  ],
+  "sealed_context": [
+    "VALID",
+    "INVALID",
+    "ABSENT",
+    "NOT_CHECKED"
   ]
 }

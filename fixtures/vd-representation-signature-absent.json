@@ -65,6 +65,8 @@
     ],
     "representation": "SINGLE_VERSION",
     "version_payload": "EXACT",
-    "representation_signature": "ABSENT"
+    "representation_signature": "ABSENT",
+    "representation_identity": "UNKNOWN",
+    "sealed_context": "ABSENT"
   }
 }

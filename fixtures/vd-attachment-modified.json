@@ -66,7 +66,7 @@
     "working_state": "NOT_CHECKED",
     "committed_integrity": "NOT_CHECKED",
     "history_completeness": "NOT_APPLICABLE",
-    "signature": "NOT_CHECKED",
+    "signature": "ABSENT",
     "identity": "UNKNOWN",
     "evidence": "ABSENT",
     "online": "NOT_REQUESTED",
@@ -75,6 +75,8 @@
     ],
     "representation": "SINGLE_VERSION",
     "version_payload": "NOT_CHECKED",
-    "representation_signature": "NOT_CHECKED"
+    "representation_signature": "NOT_CHECKED",
+    "representation_identity": "UNKNOWN",
+    "sealed_context": "ABSENT"
   }
 }

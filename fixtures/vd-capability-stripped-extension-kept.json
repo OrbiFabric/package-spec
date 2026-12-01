@@ -88,6 +88,8 @@
     ],
     "representation": "NOT_CHECKED",
     "version_payload": "NOT_CHECKED",
-    "representation_signature": "NOT_CHECKED"
+    "representation_signature": "NOT_CHECKED",
+    "representation_identity": "UNKNOWN",
+    "sealed_context": "NOT_CHECKED"
   }
 }
