@@ -61,3 +61,7 @@ Package 2.x Core does not define Packtell UI, Space/Family/Organization permissi
 2.1 adds an [optional storage and Cloud control-plane](11-storage-control-plane.md) service architecture: the OrbiFabric Cloud control plane coordinates accounts, entitlements, locations, authorization, and jobs; future managed byte backups can reside at replaceable vendors, with client direct transfer using short-lived, least-privilege grants. User-owned backup remains supported; Packtell V1 exposes only Dropbox BYO backup.
 
 Remote locations are not added to Core identity or the offline existence conditions of the Complete Profile. The portable `protocol_version` is not automatically changed to `2.1`; existing [2.0 byte/schema/signature contracts](10-implementation-contracts.md) remain in force.
+
+## 7. Single-version delivery representation
+
+The [single-version delivery representation](12-version-delivery.md) uses the new profile `orbifabric.package.profile.version-delivery.v1` and required capability `orbifabric.package.capability.version-delivery.v1` to deliver exactly one committed Version: the root payload is the content carrier, the parent is an out-of-scope external ancestor, and a representation descriptor carries independent representation signatures. Readers without the capability fail closed; the Complete Profile, VersionSubjectV2, VersionSignatureV2 and delivery.v1 are unchanged.

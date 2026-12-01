@@ -51,6 +51,7 @@
 - `PKG-CONF-*`
 - `PKG-GOV-*`
 - `PKG-STORAGE-*`（2.1 可选存储服务扩展）
+- `PKG-VDELIV-*`（单版本交付表示，由 required capability `orbifabric.package.capability.version-delivery.v1` 把关的 2.x 兼容扩展；参见[第 12 章](specification/zh-CN/12-version-delivery.md)）
 
 已公开的 Clause ID 不因排版或章节移动而复用给不同语义。
 

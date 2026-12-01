@@ -29,7 +29,7 @@ An implementation conflict is an implementation bug, not an automatic specificat
 
 ## 4. Clause IDs
 
-Stable namespaces include `PKG-CORE-*`, `PKG-TREE-*`, `PKG-VERSION-*`, `PKG-CONTENT-*`, `PKG-META-*`, `PKG-SIGN-*`, `PKG-DELIVERY-*`, `PKG-CODEC-*`, `PKG-CONF-*`, `PKG-GOV-*`, and `PKG-STORAGE-*` (optional 2.1 storage-service extension).
+Stable namespaces include `PKG-CORE-*`, `PKG-TREE-*`, `PKG-VERSION-*`, `PKG-CONTENT-*`, `PKG-META-*`, `PKG-SIGN-*`, `PKG-DELIVERY-*`, `PKG-CODEC-*`, `PKG-CONF-*`, `PKG-GOV-*`, `PKG-STORAGE-*` (optional 2.1 storage-service extension), and `PKG-VDELIV-*` (single-version delivery representation, a backward-compatible 2.x extension gated by the required capability `orbifabric.package.capability.version-delivery.v1`; see [chapter 12](specification/en/12-version-delivery.md)).
 
 ## 5. Version governance
 
