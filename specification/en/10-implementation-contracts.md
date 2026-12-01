@@ -86,11 +86,16 @@ Official English Translation.
 
 `PKG-CONTRACT-022`: Exact canonical string escape output bytes MUST be: quote→hex `5c22`, backslash→`5c5c`, BS→`5c62`, TAB→`5c74`, LF→`5c6e`, FF→`5c66`, CR→`5c72`; other C0 uses ASCII `\u00xx` (lowercase hex). These hex definitions remove prose-formatting escape ambiguity. Ed25519 verification MUST decode canonical curve points A and R, reject small-order points ([8]P equals identity), require 0≤S<L, and check the uncofactored equation `[S]B = R + [k]A`, with k=SHA-512(R_bytes || A_bytes || message) mod L and parameters from RFC8032; a permissive verifier checking only the cofactored equation and accepting more inputs is insufficient.
 
+## 21. Version delivery representation / 单版本交付表示
+
+`PKG-CONTRACT-023`: A tree whose required_capabilities declare `orbifabric.package.capability.version-delivery.v1` is interpreted by the exact contract of [chapter 12](12-version-delivery.md) (PKG-VDELIV-*); for such trees only, that chapter replaces the objects/ requirement of PKG-CONTRACT-002, the "cover every directory in versions/" requirement of PKG-CONTRACT-004, the working_state comparison of PKG-CONTRACT-008 and the FULL algorithm of PKG-CONTRACT-018, while all other clauses continue to apply. Readers without the capability MUST fail closed per PKG-CONTRACT-005 with UNKNOWN_REQUIRED_CAPABILITY. Trees that do not declare the capability MUST be interpreted by the existing clauses of this chapter with unchanged results. The vocabulary additions (profile, capability, history_completeness=NOT_APPLICABLE, result dimensions representation/version_payload/representation_signature and reason codes VERSION_PAYLOAD_MISMATCH, REPRESENTATION_BINDING_MISMATCH, INVALID_REPRESENTATION) are additive and MUST NOT change the expected results of existing fixtures; sealed-context is a namespace inside `sealed_metadata.extensions` and does not change how VersionSubjectV2 is derived.
+
 ## References / 引用
 
 - [Schema index](../../schemas/README.md)
 - [Conformance contract](../../conformance/README.md)
 - [Complete profile](../../profiles/complete.v1.json)
+- [Version Delivery profile](../../profiles/version-delivery.v1.json)
 - [Ed25519 / RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html)
 - [Unicode 16.0.0 case folding](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt)
 - [Unicode 16 normalization](https://www.unicode.org/versions/Unicode16.0.0/)

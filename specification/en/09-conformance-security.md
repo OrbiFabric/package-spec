@@ -12,6 +12,7 @@ Standard implementation levels are:
 - Complete Writer
 - Verifier
 - Container Codec
+- Version Delivery Verifier (optional; [chapter 12](12-version-delivery.md))
 
 `PKG-CONF-001`: An implementation MUST claim only levels it actually passes in the conformance suite.
 

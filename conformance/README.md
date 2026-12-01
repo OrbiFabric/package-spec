@@ -2,7 +2,7 @@
 
 Authority: [中文实施合同](../specification/zh-CN/10-implementation-contracts.md) / [Official English](../specification/en/10-implementation-contracts.md).
 
-[manifest.v2.json](manifest.v2.json) lists Core Reader, Core Writer, Complete Reader, Complete Writer, Verifier, Directory Codec and ZIP Codec cases. IDs and expected results are protocol assets, never generated from package-go output.
+[manifest.v2.json](manifest.v2.json) lists Core Reader, Core Writer, Complete Reader, Complete Writer, Verifier, Directory Codec, ZIP Codec and Version Delivery Verifier cases. IDs and expected results are protocol assets, never generated from package-go output.
 
 ## Input / 输入
 
@@ -18,8 +18,16 @@ Each case lists its applicable levels; Core-only implementations are not require
 
 Writer operations in manifest test expected-HEAD compare-and-commit: stale input publishes no committed Version; successful commit has the single expected parent and next ordinal. The fixture pairs minimal-valid→renamed-file/moved-file/modified-file test stable FileID with path/content changes; complete-history must reconstruct both versions offline. multi-delivery→later-evidence-append must preserve subjects, Version signatures and receipt-bound Delivery digests. unknown-optional-extension must preserve exact opaque bytes on round-trip.
 
+## Version Delivery Verifier / 单版本交付验证
+
+Authority: [中文第 12 章](../specification/zh-CN/12-version-delivery.md) / [English chapter 12](../specification/en/12-version-delivery.md) (PKG-VDELIV-*). Cases listed under Version Delivery Verifier carry three additional dimensions: representation, version_payload and representation_signature. A runner claiming this level matches all thirteen dimensions; runners at other levels evaluate only the ten base dimensions of cases also listed for their level (vd-complete-one-version, vd-stripped-to-core-v1/-v3). A case whose format.json requires `orbifabric.package.capability.version-delivery.v1` is listed only under Version Delivery Verifier; every reader without that capability must instead produce manifest `capability_fallback.expected` (UNSUPPORTED, UNKNOWN_REQUIRED_CAPABILITY), never corrupted or complete. Single-version results use history_completeness=NOT_APPLICABLE and working_state=NOT_CHECKED, never FULL, CLEAN or DIRTY.
+
+中文：声明该级别的 runner 比对 13 个维度；其他级别只对同时列入其级别的用例比对 10 个基础维度。format 要求单版本交付能力的用例只列入 Version Delivery Verifier，不支持该能力的读者必须得到 `capability_fallback.expected`。
+
+`python3 conformance/generate_version_delivery_assets.py` (run from `conformance/`) rebuilds every `vd-*` fixture and its manifest entries from one synthetic three-Version source Package with fixed IDs/times and the public TEST ONLY seed; re-running is byte-identical and never touches existing fixtures, vectors or schemas. If the one-time UTC cutover script above is ever re-run, it rewrites the manifest from its fixed source; run this generator afterwards.
+
 ## Local checker / 仓库检查
 
-Run `python3 conformance/check.py` with Python 3.11+, `jsonschema[format]>=4.18`, `cryptography>=41`. The `format` extra is required: without its date-time checker, JSON Schema silently skips calendar validation. This checker refuses that incomplete environment. It checks bilingual clause parity and strength, JSON syntax/schema structure, offline references, fixture schema expectations, vector digests/Ed25519 signatures, fixture hashes, invariants and Markdown links. It does not implement a consumer SDK or certify implementations. Full filesystem, archive, fuzz, concurrent writer and product tests belong to downstream implementations; their results cannot be inferred from this consistency PASS. No network/SDK/production key is used. Dependencies are development tools, not protocol dependencies.
+Run `python3 conformance/check.py` with Python 3.11+, `jsonschema[format]>=4.18`, `cryptography>=41`. The `format` extra is required: without its date-time checker, JSON Schema silently skips calendar validation. This checker refuses that incomplete environment. It checks bilingual clause parity and strength, JSON syntax/schema structure, offline references, fixture schema expectations, vector digests/Ed25519 signatures, fixture hashes, invariants and Markdown links. For Version Delivery cases it independently derives tree-shape, descriptor-binding, root-payload and representation-signature facts and the sealed-context rules, and requires them to match the declared reasons and dimensions. It does not implement a consumer SDK or certify implementations. Full filesystem, archive, fuzz, concurrent writer and product tests belong to downstream implementations; their results cannot be inferred from this consistency PASS. No network/SDK/production key is used. Dependencies are development tools, not protocol dependencies.
 
 `python3 conformance/regenerate_utc_assets.py` reproduces the Founder-approved pre-release timestamp cutover from fixed Git source `18d11e5c77c7336ac2be5db31a5d05b4e5e1da17`. It operates only on repository test assets, using the public TEST ONLY seed. It preserves the original fixture expectations and archive faults, recalculates signatures/digests, and adds canonical-time rejection cases; run the independent checker afterwards. It is not a Package migration tool.

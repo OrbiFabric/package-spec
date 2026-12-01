@@ -86,11 +86,16 @@
 
 `PKG-CONTRACT-022`: canonical string escape 的确切输出 bytes MUST 为：quote→hex `5c22`，backslash→`5c5c`，BS→`5c62`，TAB→`5c74`，LF→`5c6e`，FF→`5c66`，CR→`5c72`；其他C0用ASCII `\u00xx`（小写hex）。这些hex定义消除 prose排版转义歧义。Ed25519 verification MUST 解码 canonical curve points A、R，拒绝 small-order points（[8]P 为 identity），要求 0≤S<L，并验证未乘 cofactor 的 `[S]B = R + [k]A`，其中 k=SHA-512(R_bytes || A_bytes || message) mod L，参数按 RFC8032；不能使用只检查 cofactor 等式而接受更多输入的宽松 verifier。
 
+## 21. Version delivery representation / 单版本交付表示
+
+`PKG-CONTRACT-023`: 在 required_capabilities 中声明 `orbifabric.package.capability.version-delivery.v1` 的树，按[第 12 章](12-version-delivery.md)（PKG-VDELIV-*）的精确合同解释；该章仅对此类树替换 PKG-CONTRACT-002 的 objects/ 必需要求、PKG-CONTRACT-004 的“覆盖 versions/ 下全部目录”要求、PKG-CONTRACT-008 的 working_state 比较与 PKG-CONTRACT-018 的 FULL 算法，其余条款继续适用。不支持该能力的 Reader MUST 按 PKG-CONTRACT-005 fail closed 为 UNKNOWN_REQUIRED_CAPABILITY。未声明该能力的树 MUST 按本章既有条款解释，结果不变。vocabulary 新增的 profile、capability、history_completeness=NOT_APPLICABLE、结果维度 representation/version_payload/representation_signature 以及 reason code VERSION_PAYLOAD_MISMATCH、REPRESENTATION_BINDING_MISMATCH、INVALID_REPRESENTATION 是增量扩展，MUST NOT 改变既有 fixture 的期望结果；sealed-context 是 `sealed_metadata.extensions` 中的命名空间，不改变 VersionSubjectV2 的生成规则。
+
 ## References / 引用
 
 - [Schema index](../../schemas/README.md)
 - [Conformance contract](../../conformance/README.md)
 - [Complete profile](../../profiles/complete.v1.json)
+- [Version Delivery profile](../../profiles/version-delivery.v1.json)
 - [Ed25519 / RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html)
 - [Unicode 16.0.0 case folding](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt)
 - [Unicode 16 normalization](https://www.unicode.org/versions/Unicode16.0.0/)

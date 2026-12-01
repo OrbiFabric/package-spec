@@ -8,6 +8,7 @@ import re
 import sys
 import zipfile
 import io
+import unicodedata
 from collections import Counter
 from urllib.parse import unquote
 import jsonschema
@@ -93,6 +94,137 @@ def verify_envelope(e, domain):
     Ed25519PublicKey.from_public_bytes(pub).verify(sig, msg)
     return msg
 
+# Version Delivery representation (chapter 12, PKG-VDELIV-*).
+VD_CAP = 'orbifabric.package.capability.version-delivery.v1'
+VD_PROFILE = 'orbifabric.package.profile.version-delivery.v1'
+VD_NS = 'orbifabric.package.version-delivery'
+VD_EXT = '.packtell/extensions/' + VD_NS + '/'
+VD_LEVEL = 'Version Delivery Verifier'
+VD_DIMS = {'representation', 'version_payload', 'representation_signature'}
+SEALED_CONTEXT = 'orbifabric.package.sealed-context'
+UUID7 = r'[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+
+def manifest_paths(m):
+    """Derived payload paths (folders end with /) for a schema-valid manifest."""
+    by_id = {e.get('file_id') or e['folder_id']: e for e in m['entries']}
+    def path(e):
+        parts = [e['name']]
+        while e['parent_folder_id'] is not None:
+            e = by_id[e['parent_folder_id']]; parts.insert(0, e['name'])
+        return '/'.join(parts)
+    return {path(e) + ('/' if e['kind'] == 'folder' else ''): e for e in m['entries']}
+
+def root_payload(t):
+    """Root payload with implicit parent folders; root .packtell is control, not payload."""
+    out = {}
+    for path, raw in t.items():
+        if path.split('/', 1)[0] == '.packtell': continue
+        parts = path.rstrip('/').split('/')
+        for i in range(1, len(parts)): out.setdefault('/'.join(parts[:i]) + '/', None)
+        out[path] = raw
+    return out
+
+def vd_tree_allowed(path, raw, head):
+    rel = path.removeprefix('.packtell/')
+    if raw is None and (rel + '/').startswith('objects/'): return True  # empty object directories only
+    patterns = ['format.json', 'package.json', 'HEAD', 'versions/', f'versions/{head}/',
+                f'versions/{head}/(version|manifest)\\.json', 'verification/', 'verification/versions/',
+                f'verification/versions/{head}/', f'verification/versions/{head}/{UUID7}\\.json',
+                'extensions/', f'extensions/{re.escape(VD_NS)}/',
+                f'extensions/{re.escape(VD_NS)}/(representation|attachment)\\.json',
+                f'extensions/{re.escape(VD_NS)}/signatures/', f'extensions/{re.escape(VD_NS)}/signatures/{UUID7}\\.json']
+    return any(re.fullmatch(x, rel) for x in patterns)
+
+def vd_check(t, validate):
+    """Independent fact derivation for one fixture tree.
+    Returns (reason codes, facts); facts is None when evaluation stops before content."""
+    f = parse(t['.packtell/format.json'])
+    declared = VD_CAP in f['required_capabilities']
+    if not declared:
+        touched = any(p.startswith(VD_EXT) for p in t) or VD_PROFILE in f['profiles']
+        return ({'INVALID_REPRESENTATION'} if touched else set()), None
+    declaration = {'namespace': VD_NS, 'required_capability': VD_CAP}
+    if f['profiles'] != [VD_PROFILE] or declaration not in f['extensions']:
+        return {'INVALID_REPRESENTATION'}, None
+    head = t['.packtell/HEAD'].decode()
+    require(re.fullmatch(UUID7 + '\n', head) is not None, 'single-version HEAD'); head = head[:-1]
+    if not all(vd_tree_allowed(p, r, head) for p, r in t.items() if p.startswith('.packtell/')) \
+            or VD_EXT + 'representation.json' not in t:
+        return {'INVALID_REPRESENTATION'}, None
+    rep = parse(t[VD_EXT + 'representation.json'])
+    if rep.get('schema') != 'orbifabric.package.version-delivery.v1':
+        return {'INVALID_REPRESENTATION', 'INVALID_SCHEMA'}, None
+    if not sealed_context_ok(t, validate):
+        return {'INVALID_METADATA'}, None
+    s, sd = subject(t, head)
+    version = parse(t[f'.packtell/versions/{head}/version.json'])
+    require(set(version['required_capabilities']) <= set(f['required_capabilities']), 'format covers Version capabilities')
+    signature_ids = sorted(p.rsplit('/', 1)[1][:-5] for p in t if p.startswith(f'.packtell/verification/versions/{head}/') and p.endswith('.json'))
+    att = t.get(VD_EXT + 'attachment.json')
+    bound = (rep['package_id'] == parse(t['.packtell/package.json'])['package_id'] == version['package_id']
+             and rep['package_version_id'] == head == version['package_version_id']
+             and rep['version_subject_digest'] == sd and rep['manifest_digest'] == s['manifest_digest']
+             and rep['content_commitment'] == s['content_commitment']
+             and rep['version_signature_ids'] == signature_ids
+             and rep['attachment_digest'] == (None if att is None else digest(canonical(parse(att)))))
+    if not bound:
+        return {'REPRESENTATION_BINDING_MISMATCH'}, None
+    reasons = set()
+    expected, actual = manifest_paths(parse(t[f'.packtell/versions/{head}/manifest.json'])), root_payload(t)
+    integrity = 'VALID'
+    for path, e in expected.items():
+        if e['kind'] != 'file': continue
+        raw = actual.get(path)
+        if raw is None: integrity = 'UNAVAILABLE' if integrity == 'VALID' else integrity
+        elif digest(raw) != e['content_id'] or len(raw) != e['size']: integrity = 'INVALID'
+    exact = expected.keys() == actual.keys() and integrity == 'VALID' and all(
+        (actual[p] is None) == (e['kind'] == 'folder') for p, e in expected.items())
+    if not exact: reasons.add('VERSION_PAYLOAD_MISMATCH')
+    rep_digest = digest(b'orbifabric.package.version-delivery.v1\n' + canonical(rep))
+    states = []
+    for path, raw in t.items():
+        if not path.startswith(VD_EXT + 'signatures/') or raw is None: continue
+        e = parse(raw)
+        try:
+            require(path.endswith('/' + e['signature_id'] + '.json') and e['representation_digest'] == rep_digest
+                    and all(e[k] == rep[k] for k in ['representation_id', 'package_id', 'package_version_id']),
+                    'representation signature binding')
+            verify_envelope(e, 'orbifabric.package.version-delivery-signature.v1'); states.append('VALID')
+        except Exception:
+            states.append('INVALID')
+    rsig = 'ABSENT' if not states else 'INVALID' if 'INVALID' in states else 'VALID'
+    if rsig == 'INVALID': reasons.add('BAD_SIGNATURE')
+    return reasons, {'committed_integrity': integrity, 'version_payload': 'EXACT' if exact else 'MISMATCH',
+                     'representation_signature': rsig}
+
+def sealed_context_ok(t, validate):
+    try: check_sealed_context(t, validate)
+    except (AssertionError, jsonschema.ValidationError): return False
+    return True
+
+def check_sealed_context(t, validate):
+    """Every sealed-context extension in a version.json: schema plus relational rules."""
+    for path, raw in t.items():
+        if raw is None or not re.fullmatch(r'\.packtell/versions/[^/]+/version\.json', path): continue
+        v = parse(raw); c = v['sealed_metadata'].get('extensions', {}).get(SEALED_CONTEXT)
+        if c is None: continue
+        validate(c)
+        m = manifest_paths(parse(t[path.replace('version.json', 'manifest.json')]))
+        kinds = {(e['kind'], e.get('file_id') or e['folder_id']) for e in m.values()}
+        ids = [n['note_id'] for n in c['notes']]
+        require(ids == sorted(set(ids)), 'sealed-context notes order')
+        for n in c['notes']:
+            k, i = n['target']['kind'], n['target']['id']
+            resolves = (k, i) in kinds if k in ('file', 'folder') else i == v[{'package': 'package_id', 'version': 'package_version_id'}[k]]
+            require(resolves == (n['target']['scope'] == 'internal'), 'sealed-context note target scope')
+        require(c['tags'] == sorted(set(c['tags']), key=lambda x: x.encode()) and
+                all(unicodedata.normalize('NFC', x) == x for x in c['tags']), 'sealed-context tags')
+        refs = [canonical(r) for r in c['references']]
+        require(refs == sorted(set(refs)), 'sealed-context references order')
+        for r in c['references']:
+            internal = r['package_id'] == v['package_id'] and r.get('package_version_id', v['package_version_id']) == v['package_version_id']
+            require(r['scope'] == ('internal' if internal else 'external'), 'sealed-context reference scope')
+
 def main():
     require('date-time' in jsonschema.FormatChecker.checkers,
             'date-time validation unavailable; install jsonschema[format] (see conformance/README.md)')
@@ -166,22 +298,60 @@ def main():
     require(set(ids) == {p.stem for p in (ROOT / 'fixtures').glob('*.json')}, 'fixture inventory')
     required_dims = {'recognition', 'structure', 'working_state', 'committed_integrity', 'history_completeness',
                      'signature', 'identity', 'evidence', 'online', 'reason_codes'}
+    schema_consts = {s['properties']['schema']['const'] for s in schemas.values()}
     fixtures = {}
     schema_failures = 0
     for case in manifest['fixtures']:
         p = relative(ROOT / 'conformance', case['path'])
         require(digest(p.read_bytes()) == case['sha256'], 'fixture hash ' + case['id'])
         f = assets[p]; fixtures[f['id']] = f
-        require(f['id'] == case['id'] and set(f['expected']) == required_dims, 'fixture manifest shape')
+        dims = set(f['expected'])
+        require(f['id'] == case['id'] and dims in (required_dims, required_dims | VD_DIMS), 'fixture manifest shape')
+        require((VD_LEVEL in case['levels']) == (dims == required_dims | VD_DIMS), 'Version Delivery dimensions ' + f['id'])
         require(set(case['levels']) <= set(manifest['levels']), 'unknown conformance level')
         failures = []
         for path, raw in tree(f).items():
             if raw is not None and path.endswith('.json') and '/.packtell/' in '/' + path:
-                try: validate(parse(raw))
+                doc = parse(raw)
+                # The namespace is required by its capability: an unknown schema there is a failure, not an opaque extension.
+                if VD_EXT in path and doc.get('schema') not in schema_consts:
+                    failures.append(path); continue
+                try: validate(doc)
                 except jsonschema.ValidationError: failures.append(path)
         require(bool(failures) == ('INVALID_SCHEMA' in f['expected']['reason_codes']), 'schema expectation ' + f['id'])
         schema_failures += len(failures)
     for name in manifest['vectors']: relative(ROOT / 'conformance', name)
+    # Version Delivery: derive facts independently and match the declared expectations.
+    fallback, = manifest['capability_fallback']
+    require(fallback['capability'] == VD_CAP and set(fallback['expected']) == required_dims, 'capability fallback shape')
+    vd_cases = 0
+    for case in manifest['fixtures']:
+        f = fixtures[case['id']]
+        if f['input']['kind'] != 'tree': continue
+        t = tree(f); e = f['expected']
+        if VD_LEVEL not in case['levels']:
+            check_sealed_context(t, validate); continue
+        vd_cases += 1
+        if VD_CAP in parse(t['.packtell/format.json'])['required_capabilities']:
+            require(case['levels'] == [VD_LEVEL], 'capability fixture claimed by a level without the capability ' + f['id'])
+        reasons, facts = vd_check(t, validate)
+        if reasons or facts is not None:
+            require(reasons == set(e['reason_codes']) - {'OK'}, 'Version Delivery reasons ' + f['id'])
+        if facts is None:
+            require(e['version_payload'] == e['representation_signature'] == 'NOT_CHECKED', 'short circuit ' + f['id'])
+            require(e['history_completeness'] != 'NOT_APPLICABLE' or e['representation'] == 'SINGLE_VERSION', 'scope ' + f['id'])
+        else:
+            require(e['representation'] == 'SINGLE_VERSION' and e['history_completeness'] == 'NOT_APPLICABLE'
+                    and e['working_state'] == 'NOT_CHECKED' and e['structure'] == 'VALID', 'single-version result ' + f['id'])
+            require(all(e[k] == v for k, v in facts.items()), 'Version Delivery facts ' + f['id'])
+        require(not (e['representation'] == 'SINGLE_VERSION' and e['history_completeness'] == 'FULL'), 'single version FULL')
+    # A one-Version Complete Package and the single-version V1 share committed facts, not representation.
+    a, b = tree(fixtures['vd-complete-one-version']), tree(fixtures['vd-single-version-v1'])
+    shared = [p for p in a if p.startswith('.packtell/versions/') and a[p] is not None]
+    require(shared and all(a[p] == b[p] for p in shared) and a['.packtell/HEAD'] == b['.packtell/HEAD']
+            and a['.packtell/format.json'] != b['.packtell/format.json']
+            and fixtures['vd-complete-one-version']['expected']['representation'] == 'COMPLETE_PACKAGE'
+            and fixtures['vd-single-version-v1']['expected']['representation'] == 'SINGLE_VERSION', 'complete/single distinction')
     # Time negatives apply at Core as well as Complete levels. Keep their
     # inputs identical to core-minimal except the single invalid timestamp.
     base = tree(fixtures['core-minimal'])
@@ -253,12 +423,16 @@ def main():
     for f in fixtures.values():
         for dim, key in [('recognition','recognition'), ('structure','structure'), ('working_state','working_states'), ('history_completeness','history_completeness'), ('signature','signature_states'), ('identity','identity_states'), ('evidence','evidence_states'), ('online','online_states'), ('committed_integrity','committed_integrity')]:
             require(f['expected'][dim] in vocab_check[key], 'result vocabulary drift')
+        for dim, key in [('representation', 'representation'), ('version_payload', 'version_payload'), ('representation_signature', 'representation_signature_states')]:
+            if dim in f['expected']: require(f['expected'][dim] in vocab_check[key], 'result vocabulary drift')
         require(set(f['expected']['reason_codes']) <= set(vocab_check['reason_codes']), 'reason vocabulary drift')
-    profile = assets[ROOT / 'profiles/complete.v1.json']
     vocab = assets[ROOT / 'vocabularies/core.v2.json']
-    require(profile['id'] in vocab['profiles'] and set(profile['required_capabilities']) <= set(vocab['capabilities']), 'profile references')
-    for field in ['verification_clause', 'signature_policy_clause']: require(profile[field] in all_ids, 'profile clause')
-    print(f'PASS: {len(schemas)} schemas; {len(ids)} fixtures; {len(all_ids)} paired clauses; {schema_failures} expected schema rejection; canonical/hash/Ed25519 vectors; evidence invariants; local links.')
+    for path in sorted((ROOT / 'profiles').glob('*.json')):
+        profile = assets[path]
+        require(profile['id'] in vocab['profiles'] and set(profile['required_capabilities']) <= set(vocab['capabilities']), 'profile references')
+        require(set(profile.get('mutually_exclusive_profiles', [])) <= set(vocab['profiles']), 'profile exclusion references')
+        for field in ['verification_clause', 'signature_policy_clause']: require(profile[field] in all_ids, 'profile clause')
+    print(f'PASS: {len(schemas)} schemas; {len(ids)} fixtures ({vd_cases} Version Delivery); {len(all_ids)} paired clauses; {schema_failures} expected schema rejection; canonical/hash/Ed25519 vectors; evidence invariants; representation bindings/signatures; local links.')
     print('SDK conformance: NOT RUN. Product tests: NOT RUN. Remote CI: NOT RUN.')
 
 if __name__ == '__main__':

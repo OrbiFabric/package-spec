@@ -61,3 +61,7 @@ Package 2.x Core 不定义：Packtell UI、Space/Family/Organization 权限、Cl
 2.1 在产品服务层新增[可选存储与 Cloud 控制面](11-storage-control-plane.md)：OrbiFabric Cloud 的控制面负责账号/权益/位置/授权/任务；未来托管实体可以存储于可更换的多家 Provider 数据面，由客户端获得限时、最小权限的直传授权。用户自带备份可并存；Packtell V1 仅开放 Dropbox BYO 备份。
 
 本章不把远端位置加入 Core 身份或 Complete Profile 离线成立条件，也不把协议字段 `protocol_version` 自动升级至 `2.1`。现有 [2.0 字节/Schema/签名合同](10-implementation-contracts.md)继续有效。
+
+## 7. 单版本交付表示
+
+[单版本交付表示](12-version-delivery.md)以新 profile `orbifabric.package.profile.version-delivery.v1` 与 required capability `orbifabric.package.capability.version-delivery.v1` 交付恰好一个已提交 Version：根目录正文作为内容载体，父版本是范围外的外部祖先，附带表示描述与独立的表示签名。不支持该能力的读者 fail closed；Complete Profile、VersionSubjectV2、VersionSignatureV2 与 delivery.v1 不变。

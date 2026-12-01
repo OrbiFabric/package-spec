@@ -65,6 +65,7 @@ My Package/
 | 09 | [Conformance / Security](specification/zh-CN/09-conformance-security.md) | [Conformance / Security](specification/en/09-conformance-security.md) |
 | 10 | [实施合同](specification/zh-CN/10-implementation-contracts.md) | [Implementation contracts](specification/en/10-implementation-contracts.md) |
 | 11 | [可选存储与 Cloud 控制面](specification/zh-CN/11-storage-control-plane.md) | [Optional Storage and Cloud Control Plane](specification/en/11-storage-control-plane.md) |
+| 12 | [单版本交付表示](specification/zh-CN/12-version-delivery.md) | [Single-Version Delivery Representation](specification/en/12-version-delivery.md) |
 
 Authority and governance: [SPEC-AUTHORITY.en.md](SPEC-AUTHORITY.en.md) · [中文](SPEC-AUTHORITY.md)  
 1.x clean break: [MIGRATION-1X-CLEAN-BREAK.en.md](MIGRATION-1X-CLEAN-BREAK.en.md) · [中文](MIGRATION-1X-CLEAN-BREAK.md)
