@@ -83,3 +83,7 @@
 ## 9. 开发期 2.0 时间表示规范明确重置（Founder 2026-10-25）
 
 `PKG-GOV-035`：Founder 在任何正式 2.0 发布前，明确批准**一次开发期 2.0 Clean Break**：所有现行 Portable 2.0 时间字段的规范串 MUST 为 UTC RFC3339、**固定六位微秒、字面 `+00:00`**，而非 `Z`。本调整覆盖先前开发快照的 timestamp 字节规范，但不是已发行 2.x 的 minor 兼容升级。实现 MUST 更新 Subject、Schema、Conformance vectors 和验证器，并 MUST NOT 静默把旧 `Z` 输入视为新规范签名。已签名数据的哈希和签名字节随重新生成的新规范内容变化；不得通过字符串替换伪造原签名有效。后续正式发布后的破坏性字节变更继续适用 `PKG-GOV-010/011` 的 major 升级规则。
+
+## 10. 开发期单版本交付附加信息与回执调整（2026-12-04）
+
+`PKG-GOV-036`：按项目负责人 2026-12-04 的决定（Goal OrbiFabric/orbifabric-cloud#1400，D17、D23），单版本交付表示在正式发布前做一次开发期调整，不新增能力或 profile：`attachment.json` 移出表示摘要与全部签名范围（`version-delivery.v1` 删除 `attachment_digest`，Verifier 在独立的 `attachment` 维度报告附加信息），附加信息增加 `delivery_id` 与 `sender_profile`；`delivery.v1` 增加不进入 `delivery_digest` 的可选 `title`、`message` 与 `sender_profile`；新增单版本交付回执主体 `version-delivery-receipt-subject.v1` 与 evidence kind `version_delivery_receipt`。由于表示摘要的输入改变，按旧规则生成的单版本表示（描述含 `attachment_digest`）在新规则下不能通过 Schema，MUST NOT 被接受；实现 MUST 按重新生成的 `vd-*` 资产更新，不保留旧规则的读取或兼容路径；实现 MUST 同时更新 `delivery.v1` 的 Schema 与 `delivery_digest` 计算，不含这三个字段的既有 delivery.json 及其 `delivery_digest` 不变。Complete Profile、VersionSubjectV2、VersionSignatureV2 与 `vd-*` 以外全部 fixture 的字节不变。正式发布后的同类破坏性变更继续适用 `PKG-GOV-010/011`。详见[第 12 章](specification/zh-CN/12-version-delivery.md)、[第 7 章](specification/zh-CN/07-delivery-evidence.md)与[第 10 章](specification/zh-CN/10-implementation-contracts.md) PKG-CONTRACT-015。

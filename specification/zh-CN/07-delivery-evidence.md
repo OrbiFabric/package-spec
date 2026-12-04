@@ -22,7 +22,9 @@ Complete Profile MAY 保存：
 
 [精确合同](10-implementation-contracts.md)：`PKG-CONTRACT-015`；不保存 verifier cache。
 
-`PKG-DELIVERY-010`：`delivery.json` SHOULD 保存 recipient/purpose/channel/time 等 portable business facts，但 MUST 避免不必要的 secret 与 credential。
+`PKG-DELIVERY-010`：`delivery.json` SHOULD 保存 recipient/purpose/channel/time 等 portable business facts，但 MUST 避免不必要的 secret 与 credential。它 MAY 含可选的 `title`、`message` 与 `sender_profile`（定义同 PKG-VDELIV-040）：这些是不签名的交付附加信息，只作展示，不进入 `delivery_digest`（PKG-CONTRACT-015），因此修改它们不改变任何回执绑定的 Delivery 事实，也不使任何签名或回执失效。Host MUST 把它们标为未签名附加信息，MUST NOT 仅凭它们认定发件人或其公开主页；其中同样 MUST NOT 含 PKG-VDELIV-040 禁止的内容。
+
+注：完整历史 Package MAY 不携带 `.packtell/evidence/deliveries/`；本条只约束选择内嵌时写什么。交付记录只存在于 Host 时（例如在线交付）无需内嵌；同一 Package 交给多位接收方时，可以不写 `recipient`。
 
 `PKG-DELIVERY-011`：Delivery 中用于证明 Package 的签名 MUST 最终指向/验证该 Delivery 所引用 PackageVersion 的 Version Seal；它 MUST NOT 通过签 ZIP bytes 取代 Version Subject。
 
@@ -30,7 +32,7 @@ Complete Profile MAY 保存：
 
 ## 3. Cloud Evidence
 
-`PKG-DELIVERY-020`：Cloud Anchor、Package Witness、Lifecycle Witness、Delivery Verification Receipt MUST 使用各自 versioned schema、canonical subject 与 signing key purpose。
+`PKG-DELIVERY-020`：Cloud Anchor、Package Witness、Lifecycle Witness、Delivery Verification Receipt MUST 使用各自 versioned schema、canonical subject 与 signing key purpose。单版本表示的交付回执使用 kind `version_delivery_receipt` 与 version-delivery-receipt-subject.v1（[第 12 章](12-version-delivery.md) 第 8.1 节，PKG-VDELIV-065/066），不使用 delivery-receipt-subject.v1；两种交付回执共用交付回执的 signing key purpose，以各自 schema 区分。
 
 `PKG-DELIVERY-021`：Offline cryptographic validity 与 online current status MUST 分开报告；`revoked`、`invalidated`、`compromised` 等在线状态 MUST NOT 通过修改历史 signature bytes 表达。
 

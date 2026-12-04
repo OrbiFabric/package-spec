@@ -64,4 +64,4 @@ Package 2.x Core 不定义：Packtell UI、Space/Family/Organization 权限、Cl
 
 ## 7. 单版本交付表示
 
-[单版本交付表示](12-version-delivery.md)以新 profile `orbifabric.package.profile.version-delivery.v1` 与 required capability `orbifabric.package.capability.version-delivery.v1` 交付恰好一个已提交 Version：根目录正文作为内容载体，父版本是范围外的外部祖先，附带表示描述与独立的表示签名。不支持该能力的读者 fail closed；Complete Profile、VersionSubjectV2、VersionSignatureV2 与 delivery.v1 不变。
+[单版本交付表示](12-version-delivery.md)以新 profile `orbifabric.package.profile.version-delivery.v1` 与 required capability `orbifabric.package.capability.version-delivery.v1` 交付恰好一个已提交 Version：根目录正文作为内容载体，父版本是范围外的外部祖先，附带表示描述与独立的表示签名。不支持该能力的读者 fail closed；Complete Profile、VersionSubjectV2 与 VersionSignatureV2 不变。交付附加信息（`attachment.json`）不在表示摘要与签名范围内，单独报告；delivery.v1 只增加不进入摘要的可选展示字段；单版本交付回执使用独立的回执主体。

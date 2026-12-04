@@ -13,6 +13,7 @@
 - Verifier
 - Container Codec
 - Version Delivery Verifier（可选；[第 12 章](12-version-delivery.md)）
+- Version Delivery Receipt Verifier（可选；[第 12 章](12-version-delivery.md) 第 8.1 节）
 
 `PKG-CONF-001`：实现 MUST 只声明其实际通过 conformance suite 的级别。
 
