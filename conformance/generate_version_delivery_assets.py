@@ -502,6 +502,19 @@ def build():
         'created_at': at(6), 'observed_at': at(6, 5), 'delivery_id': uid(0x801),
         'delivery_digest': digest(canonical(rep)), 'outcome': 'received'}, kind='delivery_receipt')
     add_receipt('vd-receipt-wrong-subject-schema', legacy, shared_zip, dict(rejected, reason_codes=['INVALID_EVIDENCE']))
+    # The new kind wrapping the full-history subject is the same confusion from the other side.
+    mixed = receipt_envelope(dict(parse(canonical(legacy['subject'])), evidence_id=uid(0x705)))
+    add_receipt('vd-receipt-kind-subject-mismatch', mixed, shared_zip, dict(rejected, reason_codes=['INVALID_EVIDENCE']))
+    # A validly signed envelope whose subject was edited after subject_digest was computed.
+    stale = receipt_envelope(receipt_subject(6, 0x811))
+    stale['subject']['outcome'] = 'verified'
+    del stale['signature']
+    sign(stale, ENVELOPE_DOMAIN, 'C')
+    add_receipt('vd-receipt-subject-digest-mismatch', stale, shared_zip, dict(rejected, reason_codes=['INVALID_EVIDENCE']))
+    # An artifact that is not a single-version representation at all (a Complete Package).
+    add_receipt('vd-receipt-artifact-not-representation', receipt, zip_bytes(complete_package(V3), 'Filing'),
+                dict(ok, receipt_representation='MISMATCH', receipt_artifact='MISMATCH',
+                     reason_codes=['RECEIPT_ARTIFACT_MISMATCH', 'RECEIPT_REPRESENTATION_MISMATCH']))
     forged = copy.deepcopy(receipt)
     raw_sig = bytearray(base64.urlsafe_b64decode(forged['signature'] + '=='))
     raw_sig[0] ^= 1  # A real corrupt Ed25519 signature over an otherwise valid receipt.
@@ -594,9 +607,11 @@ def main():
                                   'carry one evidence-envelope.v1 as raw JSON bytes and optionally the ZIP artifact '
                                   'the receipt is checked against. Report receipt, receipt_representation and '
                                   'receipt_artifact per PKG-VDELIV-066; when an artifact is supplied, compare both '
-                                  'the representation (from its representation.json) and the artifact digest; '
-                                  'without one both are NOT_CHECKED. Receipt issuer trust is a Host decision and is '
-                                  'not part of these results. No network.')
+                                  'the representation (from its representation.json) and the raw artifact bytes '
+                                  '(MUST); an artifact without a schema-valid representation.json gives '
+                                  'receipt_representation=MISMATCH; without an artifact both are NOT_CHECKED. '
+                                  'Receipt issuer trust is a Host decision and is not part of these results. '
+                                  'No network.')
     if '../vectors/version-delivery.v1.json' not in manifest['vectors']:
         manifest['vectors'].append('../vectors/version-delivery.v1.json')
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')

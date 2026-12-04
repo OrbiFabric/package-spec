@@ -998,6 +998,30 @@
       "sha256": "sha256:70334019c718beda5d168ef84091c726dda27c67b3c242975710385a764ec2c7"
     },
     {
+      "id": "vd-receipt-kind-subject-mismatch",
+      "path": "../fixtures/vd-receipt-kind-subject-mismatch.json",
+      "levels": [
+        "Version Delivery Receipt Verifier"
+      ],
+      "sha256": "sha256:8bd23a027b58c94f8270924a1c29e7ad88f1b7cd345827564c832b0a9c34b864"
+    },
+    {
+      "id": "vd-receipt-subject-digest-mismatch",
+      "path": "../fixtures/vd-receipt-subject-digest-mismatch.json",
+      "levels": [
+        "Version Delivery Receipt Verifier"
+      ],
+      "sha256": "sha256:56ae4d805a98e47f22b9616648f4f5a40c7bafd9a90d902b0f1a065c02775611"
+    },
+    {
+      "id": "vd-receipt-artifact-not-representation",
+      "path": "../fixtures/vd-receipt-artifact-not-representation.json",
+      "levels": [
+        "Version Delivery Receipt Verifier"
+      ],
+      "sha256": "sha256:3312dfeb1af6410671be55d78cfd461cd7a6becc90069d5491e329fe652e5aa8"
+    },
+    {
       "id": "vd-receipt-bad-signature",
       "path": "../fixtures/vd-receipt-bad-signature.json",
       "levels": [
@@ -1059,5 +1083,5 @@
   ],
   "trust_pin_policy": "A case may list trust_pins {purpose, fingerprint}; a pin authorizes only signatures of its purpose (version_signature or representation_signature). All other keys remain UNTRUSTED. No network.",
   "runs_policy": "A case with runs=N is verified N times from the same input bytes; every run MUST produce the expected result and the same artifact digest.",
-  "receipt_policy": "Version Delivery Receipt Verifier cases (input kind version_delivery_receipt) carry one evidence-envelope.v1 as raw JSON bytes and optionally the ZIP artifact the receipt is checked against. Report receipt, receipt_representation and receipt_artifact per PKG-VDELIV-066; when an artifact is supplied, compare both the representation (from its representation.json) and the artifact digest; without one both are NOT_CHECKED. Receipt issuer trust is a Host decision and is not part of these results. No network."
+  "receipt_policy": "Version Delivery Receipt Verifier cases (input kind version_delivery_receipt) carry one evidence-envelope.v1 as raw JSON bytes and optionally the ZIP artifact the receipt is checked against. Report receipt, receipt_representation and receipt_artifact per PKG-VDELIV-066; when an artifact is supplied, compare both the representation (from its representation.json) and the raw artifact bytes (MUST); an artifact without a schema-valid representation.json gives receipt_representation=MISMATCH; without an artifact both are NOT_CHECKED. Receipt issuer trust is a Host decision and is not part of these results. No network."
 }

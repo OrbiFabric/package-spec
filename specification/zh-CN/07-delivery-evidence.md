@@ -32,7 +32,7 @@ Complete Profile MAY 保存：
 
 ## 3. Cloud Evidence
 
-`PKG-DELIVERY-020`：Cloud Anchor、Package Witness、Lifecycle Witness、Delivery Verification Receipt MUST 使用各自 versioned schema、canonical subject 与 signing key purpose。单版本表示的交付回执使用 kind `version_delivery_receipt` 与 version-delivery-receipt-subject.v1（[第 12 章](12-version-delivery.md) 第 8.1 节，PKG-VDELIV-065/066），不使用 delivery-receipt-subject.v1。
+`PKG-DELIVERY-020`：Cloud Anchor、Package Witness、Lifecycle Witness、Delivery Verification Receipt MUST 使用各自 versioned schema、canonical subject 与 signing key purpose。单版本表示的交付回执使用 kind `version_delivery_receipt` 与 version-delivery-receipt-subject.v1（[第 12 章](12-version-delivery.md) 第 8.1 节，PKG-VDELIV-065/066），不使用 delivery-receipt-subject.v1；两种交付回执共用交付回执的 signing key purpose，以各自 schema 区分。
 
 `PKG-DELIVERY-021`：Offline cryptographic validity 与 online current status MUST 分开报告；`revoked`、`invalidated`、`compromised` 等在线状态 MUST NOT 通过修改历史 signature bytes 表达。
 

@@ -87,4 +87,7 @@ Single-version delivery (PKG-VDELIV-*; levels Version Delivery Verifier and, for
 - [vd-receipt-representation-mismatch.json](vd-receipt-representation-mismatch.json) — receipt VALID, representation MISMATCH, artifact MISMATCH, RECEIPT_ARTIFACT_MISMATCH/RECEIPT_REPRESENTATION_MISMATCH
 - [vd-receipt-artifact-mismatch.json](vd-receipt-artifact-mismatch.json) — receipt VALID, representation MATCH, artifact MISMATCH, RECEIPT_ARTIFACT_MISMATCH
 - [vd-receipt-wrong-subject-schema.json](vd-receipt-wrong-subject-schema.json) — receipt INVALID, representation NOT_CHECKED, artifact NOT_CHECKED, INVALID_EVIDENCE
+- [vd-receipt-kind-subject-mismatch.json](vd-receipt-kind-subject-mismatch.json) — receipt INVALID, representation NOT_CHECKED, artifact NOT_CHECKED, INVALID_EVIDENCE
+- [vd-receipt-subject-digest-mismatch.json](vd-receipt-subject-digest-mismatch.json) — receipt INVALID, representation NOT_CHECKED, artifact NOT_CHECKED, INVALID_EVIDENCE
+- [vd-receipt-artifact-not-representation.json](vd-receipt-artifact-not-representation.json) — receipt VALID, representation MISMATCH, artifact MISMATCH, RECEIPT_ARTIFACT_MISMATCH/RECEIPT_REPRESENTATION_MISMATCH
 - [vd-receipt-bad-signature.json](vd-receipt-bad-signature.json) — receipt INVALID, representation NOT_CHECKED, artifact NOT_CHECKED, BAD_SIGNATURE

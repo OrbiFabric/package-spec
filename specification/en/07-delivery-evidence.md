@@ -32,7 +32,7 @@ Note: a full-history Package MAY omit `.packtell/evidence/deliveries/`; this cla
 
 ## 3. Cloud Evidence
 
-`PKG-DELIVERY-020`: Cloud Anchor, Package Witness, Lifecycle Witness, and Delivery Verification Receipt MUST each use their own versioned schema, canonical subject, and signing-key purpose. Delivery receipts for single-version representations use kind `version_delivery_receipt` with version-delivery-receipt-subject.v1 ([chapter 12](12-version-delivery.md) section 8.1, PKG-VDELIV-065/066), not delivery-receipt-subject.v1.
+`PKG-DELIVERY-020`: Cloud Anchor, Package Witness, Lifecycle Witness, and Delivery Verification Receipt MUST each use their own versioned schema, canonical subject, and signing-key purpose. Delivery receipts for single-version representations use kind `version_delivery_receipt` with version-delivery-receipt-subject.v1 ([chapter 12](12-version-delivery.md) section 8.1, PKG-VDELIV-065/066), not delivery-receipt-subject.v1; both delivery receipt kinds share the delivery-receipt signing-key purpose and are separated by their schemas.
 
 `PKG-DELIVERY-021`: Offline cryptographic validity and online current status MUST be reported separately; online states such as `revoked`, `invalidated`, or `compromised` MUST NOT be represented by rewriting historical signature bytes.
 

@@ -292,10 +292,14 @@ def receipt_check(f, validate):
     if 'artifact' not in inp:
         return set(), {'receipt': 'VALID', 'receipt_representation': 'NOT_CHECKED', 'receipt_artifact': 'NOT_CHECKED'}
     s, reasons = env['subject'], set()
-    t = package_root({'input': inp['artifact']})
-    rep = parse(t[VD_EXT + 'representation.json']); validate(rep)
-    same_rep = digest(REP_DOMAIN + canonical(rep)) == s['representation_digest'] and \
-        all(rep[k] == s[k] for k in ['representation_id', 'package_id', 'package_version_id'])
+    try:  # Not safely readable, or no schema-valid representation.json: the receipt names no representation here.
+        t = package_root({'input': inp['artifact']})
+        require(t is not None and t.get(VD_EXT + 'representation.json') is not None, 'representation present')
+        rep = parse(t[VD_EXT + 'representation.json']); validate(rep)
+        same_rep = digest(REP_DOMAIN + canonical(rep)) == s['representation_digest'] and \
+            all(rep[k] == s[k] for k in ['representation_id', 'package_id', 'package_version_id'])
+    except (AssertionError, jsonschema.ValidationError, ValueError, zipfile.BadZipFile):
+        same_rep = False
     same_artifact = digest(base64.b64decode(inp['artifact']['bytes_base64'], validate=True)) == s['artifact_digest']
     if not same_rep: reasons.add('RECEIPT_REPRESENTATION_MISMATCH')
     if not same_artifact: reasons.add('RECEIPT_ARTIFACT_MISMATCH')
@@ -589,6 +593,10 @@ def main():
         for path, raw in t.items():
             if raw is not None and '/evidence/objects/' in path:
                 e = parse(raw);s = e['subject']
+                if e['kind'] == 'version_delivery_receipt':  # never embedded (PKG-VDELIV-065)
+                    require(f['expected']['evidence'] == 'INVALID' and 'INVALID_EVIDENCE' in f['expected']['reason_codes'],
+                            'embedded version_delivery_receipt must be evidence=INVALID')
+                    continue
                 _, expected = subject(t, s['package_version_id'])
                 require(s['version_subject_digest'] == expected, 'evidence version subject')
                 require(e['subject_digest'] == digest(s['schema'].encode() + b'\n' + canonical(s)), 'evidence digest')
