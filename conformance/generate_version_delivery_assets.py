@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Version Delivery conformance assets (PKG-VDELIV-*). Public TEST ONLY key; no product input.
+"""Version Delivery conformance assets (PKG-VDELIV-*). Public TEST ONLY keys; no product input.
 
 Builds one synthetic three-Version Complete source Package in memory and derives
-single-version representations, complete/stripped comparisons and single-fault
-negatives from it. IDs and times are fixed and RFC 8032 Ed25519 is
+single-version representations, complete/stripped comparisons, single-fault
+negatives, unsigned-attachment cases and single-version delivery receipts from
+it. IDs and times are fixed, ZIP entries are STORED and RFC 8032 Ed25519 is
 deterministic, so re-running produces byte-identical fixtures. It writes only
-fixtures/vd-*.json, vectors/version-delivery.v1.json and the vd-* entries/level/
-fallback/trust-pin policy of conformance/manifest.v2.json;
-every pre-existing fixture, vector and schema byte is left untouched. Run
+fixtures/vd-*.json, vectors/version-delivery.v1.json and the vd-* entries/levels/
+fallback/trust-pin/receipt policy of conformance/manifest.v2.json;
+every other fixture, vector and schema byte is left untouched. Run
 conformance/check.py afterwards. This is not a Package export tool.
 """
 import base64
@@ -24,6 +25,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from check import ROOT, b64url, canonical, digest, parse, require, subject
 
 LEVEL = 'Version Delivery Verifier'
+RECEIPT_LEVEL = 'Version Delivery Receipt Verifier'
 CAP = 'orbifabric.package.capability.version-delivery.v1'
 PROFILE = 'orbifabric.package.profile.version-delivery.v1'
 COMPLETE = 'orbifabric.package.profile.complete.v1'
@@ -31,6 +33,8 @@ NS = 'orbifabric.package.version-delivery'
 EXT = f'.packtell/extensions/{NS}/'
 REP_DOMAIN = b'orbifabric.package.version-delivery.v1\n'
 SIG_DOMAIN = 'orbifabric.package.version-delivery-signature.v1'
+ENVELOPE_DOMAIN = 'orbifabric.package.evidence-envelope.v1'
+RECEIPT_SUBJECT = 'orbifabric.package.version-delivery-receipt-subject.v1'
 CS = 'orbifabric.package.capability.content-sha256.v1'
 LH = 'orbifabric.package.capability.linear-history.v1'
 PM = 'orbifabric.package.capability.portable-memory.v1'
@@ -143,6 +147,8 @@ COMPLETE_FORMAT = fmt([COMPLETE], [CS, LH, PM], [])
 # Second public TEST ONLY key, derived from a published label, so representation
 # and Version signers can differ (PKG-VDELIV-061 trust separation).
 SECOND_SEED_LABEL = b'orbifabric.package.test-only.version-delivery-representation-key.v1'
+# Third public TEST ONLY key: the receipt issuer is neither signer (PKG-VDELIV-065).
+RECEIPT_SEED_LABEL = b'orbifabric.package.test-only.version-delivery-receipt-key.v1'
 
 
 def envelope(schema, signature_id, signed_at, key, **facts):
@@ -157,6 +163,15 @@ def sign(env, domain, key):
     msg = domain.encode() + b'\n' + canonical(env)
     env['signature'] = b64url(KEYS[key][0].sign(msg))
     return msg
+
+
+def receipt_envelope(subj, kind='version_delivery_receipt'):
+    """evidence-envelope.v1 signed by the receipt TEST ONLY key (PKG-CONTRACT-015, PKG-VDELIV-065)."""
+    env = {'schema': ENVELOPE_DOMAIN, 'kind': kind, 'subject': subj,
+           'subject_digest': digest(subj['schema'].encode() + b'\n' + canonical(subj)),
+           'key_id': 'test-only-key-c', 'algorithm': 'ed25519', 'public_key': KEYS['C'][1], 'fingerprint': KEYS['C'][2]}
+    SIGNING_INPUTS[subj['evidence_id']] = sign(env, ENVELOPE_DOMAIN, 'C')
+    return env
 
 
 def version_tree(vid, format_doc, version_doc=None):
@@ -182,15 +197,13 @@ def single_version(vid, n, *, version_signed=False, attachment=None, rep_edit=No
     tree = version_tree(vid, format_doc, version_doc)
     signature_ids = [version_signature(tree, vid, 0x300 + n)] if version_signed else []
     subj, subject_digest = subject(tree, vid)
-    if attachment is not None:
+    if attachment is not None:  # unsigned: never an input of the descriptor (PKG-VDELIV-031/040)
         tree[EXT + 'attachment.json'] = canonical(attachment)
     rep = {'schema': 'orbifabric.package.version-delivery.v1', 'representation_id': uid(0x400 + n),
            'scope': 'single_version', 'package_id': P, 'package_version_id': vid,
            'version_subject_digest': subject_digest, 'manifest_digest': subj['manifest_digest'],
            'content_commitment': subj['content_commitment'], 'payload_carrier': 'root_payload',
-           'version_signature_ids': sorted(signature_ids),
-           'attachment_digest': None if attachment is None else digest(canonical(attachment)),
-           'created_at': at(5)}
+           'version_signature_ids': sorted(signature_ids), 'created_at': at(5)}
     if rep_edit:
         rep_edit(rep)
     tree[EXT + 'representation.json'] = canonical(rep)
@@ -250,25 +263,32 @@ V1_NOTES = {'schema': 'orbifabric.package.notes.v1', 'package_id': P, 'revisions
 V1_TAGS = {'schema': 'orbifabric.package.tags.v1', 'package_id': P, 'revisions': [
     {'revision': 1, 'tag': 'draft', 'action': 'add', 'occurred_at': at(1)}]}
 
+# Unsigned delivery information of an offline delivery (D21/D23): one DeliveryID and a
+# sender profile reference; no recipient contact, link or access code.
+SENDER_PROFILE = {'profile_id': uid(0x611), 'address': 'https://cloud.example.test/p/filing_desk',
+                  'version_name': 'v3'}
 ATTACHMENT = {'schema': 'orbifabric.package.version-delivery-attachment.v1', 'attachment_id': uid(0x601),
-              'created_at': at(5), 'title': 'Filing for review', 'message': 'Please countersign by Friday.',
-              'recipient_label': 'Reviewer', 'purpose': 'review'}
+              'created_at': at(5), 'delivery_id': uid(0x602), 'title': 'Filing for review',
+              'message': 'Please countersign by Friday.', 'sender_profile': SENDER_PROFILE}
 
 OK = dict(recognition='RECOGNIZED', structure='VALID', working_state='NOT_CHECKED', committed_integrity='VALID',
           history_completeness='NOT_APPLICABLE', signature='ABSENT', identity='UNKNOWN', evidence='ABSENT',
           online='NOT_REQUESTED', reason_codes=['OK'], representation='SINGLE_VERSION', version_payload='EXACT',
-          representation_signature='VALID', representation_identity='UNTRUSTED', sealed_context='ABSENT')
+          representation_signature='VALID', representation_identity='UNTRUSTED', sealed_context='ABSENT',
+          attachment='ABSENT')
 SIGNED = dict(OK, signature='VALID', identity='UNTRUSTED')
 # Declared single version whose tree/schema/binding fails before content and signatures.
 REJECT = dict(OK, structure='INVALID', committed_integrity='NOT_CHECKED', signature='NOT_CHECKED',
               identity='UNKNOWN', version_payload='NOT_CHECKED', representation_signature='NOT_CHECKED',
-              representation_identity='UNKNOWN', sealed_context='NOT_CHECKED')
+              representation_identity='UNKNOWN', sealed_context='NOT_CHECKED', attachment='NOT_CHECKED')
 # Contradictory declaration: no representation can be established.
 CONTRADICTORY = dict(REJECT, representation='NOT_CHECKED', history_completeness='INVALID',
                      reason_codes=['INVALID_REPRESENTATION'])
 COMPLETE_OK = dict(OK, working_state='CLEAN', history_completeness='FULL', representation='COMPLETE_PACKAGE',
                    version_payload='NOT_CHECKED', representation_signature='NOT_CHECKED',
-                   representation_identity='UNKNOWN')
+                   representation_identity='UNKNOWN', attachment='NOT_CHECKED')
+UNSIGNED = dict(OK, attachment='PRESENT_UNSIGNED')
+BAD_ATTACHMENT = dict(OK, attachment='INVALID', reason_codes=['INVALID_ATTACHMENT'])
 LEGACY_LEVELS = ['Complete Reader', 'Verifier', LEVEL]
 
 
@@ -283,18 +303,20 @@ def edit_json(tree, path, change):
     return tree
 
 
-def zip_bytes(tree, wrapper, duplicate=None):
-    """Deterministic STORE archive with one display directory and explicit directory entries."""
+def zip_bytes(tree, wrapper, duplicate=None, reverse=False, mtime=(1980, 1, 1, 0, 0, 0)):
+    """Deterministic STORE archive with one display directory and explicit directory entries.
+    reverse/mtime only change container bytes, never the representation (PKG-VDELIV-081)."""
     names = set()
     for path in tree:
         parts = path.rstrip('/').split('/')
         names.update('/'.join(parts[:i]) + '/' for i in range(1, len(parts)))
     entries = {**{n: None for n in names}, **tree}
+    items = [(wrapper + '/', b'')] + [(f'{wrapper}/{path}', b'' if raw is None else raw)
+                                      for path, raw in sorted(entries.items())]
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as archive:
-        archive.writestr(zipfile.ZipInfo(wrapper + '/', (1980, 1, 1, 0, 0, 0)), b'')
-        for path, raw in sorted(entries.items()):
-            archive.writestr(zipfile.ZipInfo(f'{wrapper}/{path}', (1980, 1, 1, 0, 0, 0)), b'' if raw is None else raw)
+        for name, raw in (reversed(items) if reverse else items):
+            archive.writestr(zipfile.ZipInfo(name, mtime), raw)
         if duplicate:
             with warnings.catch_warnings():
                 warnings.filterwarnings('ignore', message='Duplicate name:')
@@ -305,8 +327,13 @@ def zip_bytes(tree, wrapper, duplicate=None):
 def build():
     cases = []
 
-    def add(fid, tree, expected, levels=(LEVEL,), pins=(), zip_input=None):
-        cases.append((fid, tree, expected, list(levels), list(pins), zip_input))
+    def add(fid, tree, expected, levels=(LEVEL,), pins=(), zip_input=None, runs=None):
+        cases.append(dict(fid=fid, tree=tree, expected=expected, levels=list(levels), pins=list(pins),
+                          zip_input=zip_input, runs=runs, receipt=None))
+
+    def add_receipt(fid, envelope, artifact, expected):
+        cases.append(dict(fid=fid, tree=None, expected=expected, levels=[RECEIPT_LEVEL], pins=[],
+                          zip_input=artifact, runs=None, receipt=envelope))
 
     v3 = single_version(V3, 1, version_signed=True)
     v1 = single_version(V1, 2)
@@ -314,7 +341,7 @@ def build():
     v2 = single_version(V2, 4)
     add('vd-single-version-v3', v3, SIGNED)
     add('vd-single-version-v1', v1, OK)
-    add('vd-single-version-attachment', v1a, OK)
+    add('vd-single-version-attachment', v1a, UNSIGNED)
     add('vd-sealed-context', v2, dict(OK, sealed_context='VALID'))
     add('vd-sealed-context-external-target', single_version(V4, 8), dict(OK, sealed_context='VALID'))
     unresolved = copy.deepcopy(VERSIONS[V4])
@@ -358,16 +385,22 @@ def build():
     other_subject = subject(version_tree(V2, VD_FORMAT), V2)[1]
     add('vd-wrong-subject-digest', single_version(V3, 6, version_signed=True,
         rep_edit=lambda r: r.update(version_subject_digest=other_subject)), binding)
+    # attachment.json is unsigned information outside the descriptor and every signature
+    # (PKG-VDELIV-040/064): adding, changing or removing it keeps every signature valid.
     add('vd-attachment-modified', edit_json(dict(v1a), EXT + 'attachment.json',
-        lambda a: a.update(message='Please countersign by Monday.')), dict(binding, signature='ABSENT'))
+        lambda a: a.update(message='Please countersign by Monday.')), UNSIGNED)
+    add('vd-attachment-added', {**v1, EXT + 'attachment.json': canonical(ATTACHMENT)}, UNSIGNED)
+    add('vd-attachment-removed', without(v1a, EXT + 'attachment.json'), OK)
 
     def note_body(v):
         v['sealed_metadata']['extensions']['orbifabric.package.sealed-context']['notes'][1]['body'] = 'Unsigned copy'
     add('vd-sealed-context-modified', edit_json(dict(v2), f'.packtell/versions/{V2}/version.json', note_body),
         dict(binding, sealed_context='VALID', signature='ABSENT'))
-    add('vd-attachment-unknown-schema', single_version(V1, 11, attachment=dict(
-        ATTACHMENT, schema='orbifabric.package.version-delivery-attachment.v2')),
-        dict(REJECT, reason_codes=['INVALID_REPRESENTATION', 'INVALID_SCHEMA']))
+    # An INVALID attachment is reported only in its own dimension (PKG-VDELIV-073).
+    add('vd-attachment-unknown-schema', edit_json(dict(v1a), EXT + 'attachment.json',
+        lambda a: a.update(schema='orbifabric.package.version-delivery-attachment.v2')), BAD_ATTACHMENT)
+    add('vd-attachment-forbidden-field', edit_json(dict(v1a), EXT + 'attachment.json',
+        lambda a: a.update(recipient_email='reviewer@example.test')), BAD_ATTACHMENT)
 
     # Signatures and signer trust are separate per kind.
     bad = dict(v1)
@@ -408,7 +441,7 @@ def build():
                          signature='NOT_CHECKED', identity='UNKNOWN', evidence='ABSENT', online='NOT_REQUESTED',
                          reason_codes=['MISSING_PARENT'], representation='COMPLETE_PACKAGE',
                          version_payload='NOT_CHECKED', representation_signature='NOT_CHECKED',
-                         representation_identity='UNKNOWN', sealed_context='NOT_CHECKED')
+                         representation_identity='UNKNOWN', sealed_context='NOT_CHECKED', attachment='NOT_CHECKED')
     stripped_v3 = without(v3, EXT)
     stripped_v3['.packtell/format.json'] = canonical(CORE_FORMAT)
     add('vd-stripped-to-core-v3', stripped_v3, legacy_reject, LEGACY_LEVELS)
@@ -428,50 +461,121 @@ def build():
     add('vd-zip-duplicate', None,
         dict(CONTRADICTORY, reason_codes=['UNSAFE_ARCHIVE']),
         zip_input=zip_bytes(v3, 'Filing', duplicate=('c.txt', b'other\n')))
+
+    # One representation shared by every delivery and recipient (online delivery: no attachment).
+    # The same ZIP verified twice gives identical results; another ZIP writing of the same tree
+    # keeps the representation digest and changes only the artifact digest (PKG-VDELIV-081).
+    shared = single_version(V3, 14, version_signed=True)
+    shared_zip = zip_bytes(shared, 'Filing')
+    reordered_zip = zip_bytes(shared, 'Filing', reverse=True, mtime=(2026, 12, 1, 9, 30, 0))
+    add('vd-shared-representation', None, SIGNED, zip_input=shared_zip, runs=2)
+    add('vd-zip-reordered-entries', None, SIGNED, zip_input=reordered_zip)
+    RELATIONS.update(shared=shared, shared_zip=shared_zip, reordered_zip=reordered_zip)
+
+    # Single-version delivery receipts (PKG-VDELIV-065/066), issued by the receipt TEST ONLY key.
+    rep = parse(shared[EXT + 'representation.json'])
+
+    def receipt_subject(n, recipient):
+        return {'schema': RECEIPT_SUBJECT, 'evidence_id': uid(0x700 + n), 'package_id': P, 'package_version_id': V3,
+                'representation_id': rep['representation_id'], 'representation_digest': digest(REP_DOMAIN + canonical(rep)),
+                'artifact_digest': digest(shared_zip), 'issuer': 'TEST ONLY', 'delivery_ref': uid(0x801),
+                'recipient_ref': uid(recipient), 'created_at': at(6), 'observed_at': at(6, 5), 'outcome': 'received'}
+    receipt = receipt_envelope(receipt_subject(1, 0x811))
+    ok = dict(receipt='VALID', receipt_representation='MATCH', receipt_artifact='MATCH', reason_codes=['OK'])
+    rejected = dict(receipt='INVALID', receipt_representation='NOT_CHECKED', receipt_artifact='NOT_CHECKED')
+    add_receipt('vd-receipt-valid', receipt, shared_zip, ok)
+    # Another recipient of the same delivery: same representation and artifact, different recipient_ref.
+    add_receipt('vd-receipt-second-recipient', receipt_envelope(receipt_subject(2, 0x812)), shared_zip, ok)
+    add_receipt('vd-receipt-no-artifact', receipt, None,
+                dict(ok, receipt_representation='NOT_CHECKED', receipt_artifact='NOT_CHECKED'))
+    # A re-packaged representation of the same Version has a new representation_id (PKG-VDELIV-030).
+    add_receipt('vd-receipt-representation-mismatch', receipt, zip_bytes(v3, 'Filing'),
+                dict(ok, receipt_representation='MISMATCH', receipt_artifact='MISMATCH',
+                     reason_codes=['RECEIPT_ARTIFACT_MISMATCH', 'RECEIPT_REPRESENTATION_MISMATCH']))
+    add_receipt('vd-receipt-artifact-mismatch', receipt, reordered_zip,
+                dict(ok, receipt_artifact='MISMATCH', reason_codes=['RECEIPT_ARTIFACT_MISMATCH']))
+    # A validly signed full-history receipt subject cannot serve a single-version representation:
+    # there is no delivery.json, so its delivery_digest (here over the descriptor) proves nothing.
+    legacy = receipt_envelope({
+        'schema': 'orbifabric.package.delivery-receipt-subject.v1', 'evidence_id': uid(0x703), 'package_id': P,
+        'package_version_id': V3, 'version_subject_digest': rep['version_subject_digest'], 'issuer': 'TEST ONLY',
+        'created_at': at(6), 'observed_at': at(6, 5), 'delivery_id': uid(0x801),
+        'delivery_digest': digest(canonical(rep)), 'outcome': 'received'}, kind='delivery_receipt')
+    add_receipt('vd-receipt-wrong-subject-schema', legacy, shared_zip, dict(rejected, reason_codes=['INVALID_EVIDENCE']))
+    forged = copy.deepcopy(receipt)
+    raw_sig = bytearray(base64.urlsafe_b64decode(forged['signature'] + '=='))
+    raw_sig[0] ^= 1  # A real corrupt Ed25519 signature over an otherwise valid receipt.
+    forged['signature'] = b64url(raw_sig)
+    add_receipt('vd-receipt-bad-signature', forged, shared_zip, dict(rejected, reason_codes=['BAD_SIGNATURE']))
     return cases
 
 
-def fixture(fid, tree, expected, zip_input):
-    order = ['recognition', 'structure', 'working_state', 'committed_integrity', 'history_completeness',
-             'signature', 'identity', 'evidence', 'online', 'reason_codes', 'representation',
-             'version_payload', 'representation_signature', 'representation_identity', 'sealed_context']
-    has_vd = set(expected) == set(order)
-    require(has_vd or set(expected) == set(order[:10]), 'expected shape ' + fid)
-    if zip_input is not None:
-        inp = {'kind': 'zip', 'bytes_base64': base64.b64encode(zip_input).decode()}
+ORDER = ['recognition', 'structure', 'working_state', 'committed_integrity', 'history_completeness',
+         'signature', 'identity', 'evidence', 'online', 'reason_codes', 'representation',
+         'version_payload', 'representation_signature', 'representation_identity', 'sealed_context', 'attachment']
+RECEIPT_ORDER = ['receipt', 'receipt_representation', 'receipt_artifact', 'reason_codes']
+
+
+def fixture(case):
+    fid, tree, expected, zip_input = case['fid'], case['tree'], case['expected'], case['zip_input']
+    if case['receipt'] is not None:
+        require(set(expected) == set(RECEIPT_ORDER), 'expected shape ' + fid)
+        inp = {'kind': 'version_delivery_receipt',
+               'envelope_base64': base64.b64encode(canonical(case['receipt'])).decode()}
+        if zip_input is not None:
+            inp['artifact'] = {'kind': 'zip', 'bytes_base64': base64.b64encode(zip_input).decode()}
+        order = RECEIPT_ORDER
     else:
-        inp = {'kind': 'tree', 'entries': [
-            {'path': path, 'kind': 'directory'} if raw is None else
-            {'path': path, 'kind': 'file', 'bytes_base64': base64.b64encode(raw).decode()}
-            for path, raw in sorted(tree.items())]}
+        require(set(expected) == set(ORDER) or set(expected) == set(ORDER[:10]), 'expected shape ' + fid)
+        if zip_input is not None:
+            inp = {'kind': 'zip', 'bytes_base64': base64.b64encode(zip_input).decode()}
+        else:
+            inp = {'kind': 'tree', 'entries': [
+                {'path': path, 'kind': 'directory'} if raw is None else
+                {'path': path, 'kind': 'file', 'bytes_base64': base64.b64encode(raw).decode()}
+                for path, raw in sorted(tree.items())]}
+        order = ORDER
     return {'schema': 'orbifabric.package.fixture.v1', 'id': fid, 'input': inp,
             'expected': {k: copy.deepcopy(expected[k]) for k in order if k in expected}}
+
+
+def test_key(label):
+    seed = hashlib.sha256(label).digest()
+    key = Ed25519PrivateKey.from_private_bytes(seed)
+    raw_pub = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    return seed, (key, b64url(raw_pub), digest(raw_pub))
+
+
+def key_vector(label, seed, key):
+    return {'seed_label': label.decode(), 'seed_hex': seed.hex(), 'public_key_base64url': key[1], 'fingerprint': key[2]}
 
 
 def main():
     global KEYS
     vector = parse((ROOT / 'vectors/crypto.v2.json').read_bytes())
     require(vector['warning'] == 'TEST ONLY — NEVER PRODUCTION', 'test key warning')
-    second_seed = hashlib.sha256(SECOND_SEED_LABEL).digest()
     KEYS = {'A': (Ed25519PrivateKey.from_private_bytes(bytes.fromhex(vector['seed_hex'])),
                   vector['public_key_base64url'], vector['fingerprint'])}
-    second = Ed25519PrivateKey.from_private_bytes(second_seed)
-    raw_pub = second.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    KEYS['B'] = (second, b64url(raw_pub), digest(raw_pub))
+    second_seed, KEYS['B'] = test_key(SECOND_SEED_LABEL)
+    receipt_seed, KEYS['C'] = test_key(RECEIPT_SEED_LABEL)
     manifest_path = ROOT / 'conformance/manifest.v2.json'
     manifest = parse(manifest_path.read_bytes())
-    if LEVEL not in manifest['levels']:
-        manifest['levels'].append(LEVEL)
+    for level in (LEVEL, RECEIPT_LEVEL):
+        if level not in manifest['levels']:
+            manifest['levels'].append(level)
     manifest['fixtures'] = [c for c in manifest['fixtures'] if not c['id'].startswith('vd-')]
     built = build()
-    for fid, tree, expected, levels, pins, zip_input in built:
+    for case in built:
+        fid = case['fid']
         path = f'fixtures/{fid}.json'
-        (ROOT / path).write_text(json.dumps(fixture(fid, tree, expected, zip_input), ensure_ascii=False, indent=2) + '\n')
-        case = {'id': fid, 'path': '../' + path, 'levels': levels}
-        if pins:
-            case['trust_pins'] = pins
-        case['sha256'] = digest((ROOT / path).read_bytes())
-        manifest['fixtures'].append(case)
+        (ROOT / path).write_text(json.dumps(fixture(case), ensure_ascii=False, indent=2) + '\n')
+        row = {'id': fid, 'path': '../' + path, 'levels': case['levels']}
+        if case['pins']:
+            row['trust_pins'] = case['pins']
+        if case['runs']:
+            row['runs'] = case['runs']
+        row['sha256'] = digest((ROOT / path).read_bytes())
+        manifest['fixtures'].append(row)
     # Readers that do not claim the capability: fail closed, never corrupt/complete.
     manifest['capability_fallback'] = [{
         'capability': CAP,
@@ -484,25 +588,60 @@ def main():
     manifest['trust_pin_policy'] = ('A case may list trust_pins {purpose, fingerprint}; a pin authorizes only '
                                     'signatures of its purpose (version_signature or representation_signature). '
                                     'All other keys remain UNTRUSTED. No network.')
+    manifest['runs_policy'] = ('A case with runs=N is verified N times from the same input bytes; every run MUST '
+                               'produce the expected result and the same artifact digest.')
+    manifest['receipt_policy'] = ('Version Delivery Receipt Verifier cases (input kind version_delivery_receipt) '
+                                  'carry one evidence-envelope.v1 as raw JSON bytes and optionally the ZIP artifact '
+                                  'the receipt is checked against. Report receipt, receipt_representation and '
+                                  'receipt_artifact per PKG-VDELIV-066; when an artifact is supplied, compare both '
+                                  'the representation (from its representation.json) and the artifact digest; '
+                                  'without one both are NOT_CHECKED. Receipt issuer trust is a Host decision and is '
+                                  'not part of these results. No network.')
     if '../vectors/version-delivery.v1.json' not in manifest['vectors']:
         manifest['vectors'].append('../vectors/version-delivery.v1.json')
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
-    golden_tree = next(t for fid, t, *_ in built if fid == 'vd-single-version-v3')
+
+    by_id = {c['fid']: c for c in built}
+    golden_tree = by_id['vd-single-version-v3']['tree']
     rep = parse(golden_tree[EXT + 'representation.json'])
     sig_id = uid(0x501)
+    receipt = by_id['vd-receipt-valid']['receipt']
+    shared_rep = parse(RELATIONS['shared'][EXT + 'representation.json'])
+    shared_digest = digest(REP_DOMAIN + canonical(shared_rep))
+    # delivery.v1 display-only fields never enter delivery_digest (PKG-CONTRACT-015, PKG-DELIVERY-010).
+    delivery = {'schema': 'orbifabric.package.delivery.v1', 'delivery_id': uid(0x602), 'package_id': P,
+                'package_version_id': V3, 'subject_digest': rep['version_subject_digest'], 'created_at': at(6),
+                'channel': 'email', 'title': 'Filing for review', 'message': 'Please countersign by Friday.',
+                'sender_profile': SENDER_PROFILE, 'signature_ids': [uid(0x301)],
+                'evidence_refs': [{'evidence_id': uid(0x704), 'kind': 'cloud_anchor', 'embedded': False}]}
+    excluded = sorted(['evidence_refs', 'message', 'sender_profile', 'title'])
+    delivery_input = canonical({k: v for k, v in delivery.items() if k not in excluded})
     (ROOT / 'vectors/version-delivery.v1.json').write_text(json.dumps({
         'schema': 'orbifabric.package.test-vector.version-delivery.v1',
         'warning': 'TEST ONLY — NEVER PRODUCTION',
-        'representation_key': {'seed_label': SECOND_SEED_LABEL.decode(), 'seed_hex': second_seed.hex(),
-                               'public_key_base64url': KEYS['B'][1], 'fingerprint': KEYS['B'][2]},
+        'representation_key': key_vector(SECOND_SEED_LABEL, second_seed, KEYS['B']),
+        'receipt_key': key_vector(RECEIPT_SEED_LABEL, receipt_seed, KEYS['C']),
         'golden': {'fixture': 'vd-single-version-v3', 'representation_canonical_hex': canonical(rep).hex(),
                    'representation_digest': digest(REP_DOMAIN + canonical(rep)), 'signature_id': sig_id,
                    'signing_input_hex': SIGNING_INPUTS[sig_id].hex()},
+        'receipt_golden': {'fixture': 'vd-receipt-valid', 'kind': receipt['kind'],
+                           'subject_canonical_hex': canonical(receipt['subject']).hex(),
+                           'subject_digest': receipt['subject_digest'],
+                           'signing_input_hex': SIGNING_INPUTS[receipt['subject']['evidence_id']].hex()},
+        'shared_representation': {'fixtures': ['vd-shared-representation', 'vd-zip-reordered-entries'],
+                                  'runs': 2, 'representation_id': shared_rep['representation_id'],
+                                  'representation_digest': shared_digest,
+                                  'artifact_digests': [digest(RELATIONS['shared_zip']),
+                                                       digest(RELATIONS['reordered_zip'])]},
+        'delivery_digest': {'delivery': delivery, 'excluded_fields': excluded,
+                            'digest_input_canonical_hex': delivery_input.hex(),
+                            'delivery_digest': digest(delivery_input)},
     }, ensure_ascii=False, indent=2) + '\n')
     print(f'Wrote {len(built)} vd-* fixtures and vectors/version-delivery.v1.json; public TEST ONLY seeds.')
 
 
 SIGNING_INPUTS = {}
+RELATIONS = {}
 
 if __name__ == '__main__':
     main()
