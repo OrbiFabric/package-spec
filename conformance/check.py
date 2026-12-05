@@ -100,13 +100,37 @@ VD_PROFILE = 'orbifabric.package.profile.version-delivery.v1'
 VD_NS = 'orbifabric.package.version-delivery'
 VD_EXT = '.packtell/extensions/' + VD_NS + '/'
 VD_LEVEL = 'Version Delivery Verifier'
-VD_DIMS = {'representation', 'version_payload', 'representation_signature', 'representation_identity', 'sealed_context'}
+VD_DIMS = {'representation', 'version_payload', 'representation_signature', 'representation_identity', 'sealed_context',
+           'attachment'}
+# Signed namespace documents; attachment.json is unsigned and reported separately (PKG-VDELIV-040/073).
 VD_DOCS = {'representation.json': 'orbifabric.package.version-delivery.v1',
-           'attachment.json': 'orbifabric.package.version-delivery-attachment.v1',
            'signatures/': 'orbifabric.package.version-delivery-signature.v1'}
+VD_ATTACHMENT = VD_EXT + 'attachment.json'
+ATTACHMENT_SCHEMA = 'orbifabric.package.version-delivery-attachment.v1'
+REP_DOMAIN = b'orbifabric.package.version-delivery.v1\n'
+ENVELOPE_DOMAIN = 'orbifabric.package.evidence-envelope.v1'
+RECEIPT_LEVEL = 'Version Delivery Receipt Verifier'
+RECEIPT_DIMS = {'receipt', 'receipt_representation', 'receipt_artifact', 'reason_codes'}
+RECEIPT_SUBJECT = 'orbifabric.package.version-delivery-receipt-subject.v1'
+# delivery.v1 display-only fields never enter delivery_digest (PKG-CONTRACT-015, PKG-DELIVERY-010).
+DELIVERY_DIGEST_EXCLUDED = ('evidence_refs', 'message', 'sender_profile', 'title')
 VS_CAP = 'orbifabric.package.capability.version-signature.v1'
 SEALED_CONTEXT = 'orbifabric.package.sealed-context'
 UUID7 = r'[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+
+def delivery_digest(delivery):
+    return digest(canonical({k: v for k, v in delivery.items() if k not in DELIVERY_DIGEST_EXCLUDED}))
+
+def attachment_state(raw, validate):
+    """PKG-VDELIV-073: ABSENT, PRESENT_UNSIGNED (canonical-domain JSON passing its v1 schema) or INVALID."""
+    if raw is None: return 'ABSENT'
+    try:
+        doc = parse(raw)
+        require(isinstance(doc, dict) and doc.get('schema') == ATTACHMENT_SCHEMA, 'attachment schema')
+        validate(doc)
+    except (ValueError, UnicodeError, AssertionError, jsonschema.ValidationError):
+        return 'INVALID'
+    return 'PRESENT_UNSIGNED'
 
 def manifest_paths(m):
     """Derived payload paths (folders end with /) for a schema-valid manifest."""
@@ -200,9 +224,9 @@ def vd_check(t, validate, pins):
     if not set(version['required_capabilities']) <= set(f['required_capabilities']) or \
             (vsigs and VS_CAP not in f['required_capabilities'] + f['optional_capabilities']):
         return {'INVALID_REPRESENTATION'}, {}
-    # All three namespace document kinds pass their schema before any binding check.
+    # Both signed namespace document kinds pass their schema before any binding check.
     for path, raw in t.items():
-        if raw is None or not path.startswith(VD_EXT): continue
+        if raw is None or not path.startswith(VD_EXT) or path == VD_ATTACHMENT: continue
         kind = next(k for k in VD_DOCS if path[len(VD_EXT):].startswith(k))
         doc = parse(raw)
         try:
@@ -215,17 +239,18 @@ def vd_check(t, validate, pins):
     rep = parse(t[VD_EXT + 'representation.json'])
     s, sd = subject(t, head)
     present_ids = sorted(p.rsplit('/', 1)[1][:-5] for p in vsigs)
-    att = t.get(VD_EXT + 'attachment.json')
+    # attachment.json is no input of the descriptor (PKG-VDELIV-031).
     bound = (rep['package_id'] == parse(t['.packtell/package.json'])['package_id'] == version['package_id']
              and rep['package_version_id'] == head == version['package_version_id']
              and rep['version_subject_digest'] == sd and rep['manifest_digest'] == s['manifest_digest']
              and rep['content_commitment'] == s['content_commitment']
-             and rep['version_signature_ids'] == present_ids  # bound by the digest: stripped or added envelopes are tampering
-             and rep['attachment_digest'] == (None if att is None else digest(canonical(parse(att)))))
+             and rep['version_signature_ids'] == present_ids)  # bound by the digest: stripped or added envelopes are tampering
     if not bound:
         # No validity claim: ABSENT when no envelope is present, otherwise not checked.
         return {'REPRESENTATION_BINDING_MISMATCH'}, {'sealed_context': sc, 'signature': 'NOT_CHECKED' if vsigs else 'ABSENT'}
     reasons = set()
+    att = attachment_state(t.get(VD_ATTACHMENT), validate)
+    if att == 'INVALID': reasons.add('INVALID_ATTACHMENT')  # this dimension only; never structure
     expected, actual = manifest_paths(parse(t[mpath])), root_payload(t)
     integrity = 'VALID'
     for path, e in expected.items():
@@ -236,7 +261,7 @@ def vd_check(t, validate, pins):
     exact = expected.keys() == actual.keys() and integrity == 'VALID' and all(
         (actual[p] is None) == (e['kind'] == 'folder') for p, e in expected.items())
     if not exact: reasons.add('VERSION_PAYLOAD_MISMATCH')
-    rep_digest = digest(b'orbifabric.package.version-delivery.v1\n' + canonical(rep))
+    rep_digest = digest(REP_DOMAIN + canonical(rep))
     rstates = signature_states(t, VD_EXT + 'signatures/', 'orbifabric.package.version-delivery-signature.v1',
                                lambda e: e['representation_digest'] == rep_digest and
                                all(e[k] == rep[k] for k in ['representation_id', 'package_id', 'package_version_id']))
@@ -248,7 +273,38 @@ def vd_check(t, validate, pins):
                      'signature': agg(vstates), 'identity': identity(vstates, pinned('version_signature')),
                      'representation_signature': agg(rstates),
                      'representation_identity': identity(rstates, pinned('representation_signature')),
-                     'sealed_context': sc}
+                     'sealed_context': sc, 'attachment': att}
+
+def receipt_check(f, validate):
+    """Independent PKG-VDELIV-065/066 derivation for one receipt case. Returns (reason codes, results)."""
+    inp = f['input']
+    env = parse(base64.b64decode(inp['envelope_base64'], validate=True))
+    rejected = {'receipt': 'INVALID', 'receipt_representation': 'NOT_CHECKED', 'receipt_artifact': 'NOT_CHECKED'}
+    try:
+        validate(env)
+        require(env['kind'] == 'version_delivery_receipt' and env['subject']['schema'] == RECEIPT_SUBJECT,
+                'single-version receipts use their own kind and subject')
+        require(env['subject_digest'] == digest(RECEIPT_SUBJECT.encode() + b'\n' + canonical(env['subject'])), 'subject digest')
+    except (AssertionError, jsonschema.ValidationError):
+        return {'INVALID_EVIDENCE'}, rejected
+    try: verify_envelope(env, ENVELOPE_DOMAIN)
+    except Exception: return {'BAD_SIGNATURE'}, rejected
+    if 'artifact' not in inp:
+        return set(), {'receipt': 'VALID', 'receipt_representation': 'NOT_CHECKED', 'receipt_artifact': 'NOT_CHECKED'}
+    s, reasons = env['subject'], set()
+    try:  # Not safely readable, or no schema-valid representation.json: the receipt names no representation here.
+        t = package_root({'input': inp['artifact']})
+        require(t is not None and t.get(VD_EXT + 'representation.json') is not None, 'representation present')
+        rep = parse(t[VD_EXT + 'representation.json']); validate(rep)
+        same_rep = digest(REP_DOMAIN + canonical(rep)) == s['representation_digest'] and \
+            all(rep[k] == s[k] for k in ['representation_id', 'package_id', 'package_version_id'])
+    except (AssertionError, jsonschema.ValidationError, ValueError, zipfile.BadZipFile):
+        same_rep = False
+    same_artifact = digest(base64.b64decode(inp['artifact']['bytes_base64'], validate=True)) == s['artifact_digest']
+    if not same_rep: reasons.add('RECEIPT_REPRESENTATION_MISMATCH')
+    if not same_artifact: reasons.add('RECEIPT_ARTIFACT_MISMATCH')
+    return reasons, {'receipt': 'VALID', 'receipt_representation': 'MATCH' if same_rep else 'MISMATCH',
+                     'receipt_artifact': 'MATCH' if same_artifact else 'MISMATCH'}
 
 def sealed_context_state(t, validate):
     """Aggregate over every committed version.json: INVALID > NOT_CHECKED (unknown schema) > VALID > ABSENT."""
@@ -365,19 +421,29 @@ def main():
         require(digest(p.read_bytes()) == case['sha256'], 'fixture hash ' + case['id'])
         f = assets[p]; fixtures[f['id']] = f
         dims = set(f['expected'])
+        require(set(case['levels']) <= set(manifest['levels']), 'unknown conformance level')
+        if f['input']['kind'] == 'version_delivery_receipt':
+            require(f['id'] == case['id'] and dims == RECEIPT_DIMS and case['levels'] == [RECEIPT_LEVEL], 'receipt case shape ' + f['id'])
+            continue
         require(f['id'] == case['id'] and dims in (required_dims, required_dims | VD_DIMS), 'fixture manifest shape')
         require((VD_LEVEL in case['levels']) == (dims == required_dims | VD_DIMS), 'Version Delivery dimensions ' + f['id'])
-        require(set(case['levels']) <= set(manifest['levels']), 'unknown conformance level')
-        failures = []
+        require('runs' not in case or (case['levels'] == [VD_LEVEL] and isinstance(case['runs'], int) and case['runs'] >= 2), 'runs ' + f['id'])
+        failures, attachment_failures = [], []
         for path, raw in tree(f).items():
-            if raw is not None and path.endswith('.json') and '/.packtell/' in '/' + path:
-                doc = parse(raw)
-                # The namespace is required by its capability: an unknown schema there is a failure, not an opaque extension.
-                if VD_EXT in path and doc.get('schema') not in schema_consts:
-                    failures.append(path); continue
-                try: validate(doc)
-                except jsonschema.ValidationError: failures.append(path)
+            if raw is None or not path.endswith('.json') or '/.packtell/' not in '/' + path: continue
+            if path.endswith('/' + VD_ATTACHMENT) or path == VD_ATTACHMENT:
+                # Unsigned attachment: its failure is its own dimension, never INVALID_SCHEMA (PKG-VDELIV-073).
+                if attachment_state(raw, validate) == 'INVALID': attachment_failures.append(path)
+                continue
+            doc = parse(raw)
+            # The namespace is required by its capability: an unknown schema there is a failure, not an opaque extension.
+            if VD_EXT in path and doc.get('schema') not in schema_consts:
+                failures.append(path); continue
+            try: validate(doc)
+            except jsonschema.ValidationError: failures.append(path)
         require(bool(failures) == ('INVALID_SCHEMA' in f['expected']['reason_codes']), 'schema expectation ' + f['id'])
+        if f['expected'].get('attachment', 'NOT_CHECKED') != 'NOT_CHECKED':
+            require(bool(attachment_failures) == (f['expected']['attachment'] == 'INVALID'), 'attachment expectation ' + f['id'])
         schema_failures += len(failures)
     for name in manifest['vectors']: relative(ROOT / 'conformance', name)
     # Version Delivery: derive facts independently and match the declared expectations.
@@ -395,9 +461,49 @@ def main():
             digest(b'orbifabric.package.version-delivery.v1\n' + canonical(grep)) == gv['representation_digest'], 'representation digest vector')
     genv = parse(gt[VD_EXT + f"signatures/{gv['signature_id']}.json"])
     require(verify_envelope(genv, 'orbifabric.package.version-delivery-signature.v1').hex() == gv['signing_input_hex'], 'representation signing vector')
-    vd_cases = 0
+    # Third TEST ONLY key: the receipt issuer, distinct from both signers.
+    key3 = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(vdv['receipt_key']['seed_hex']))
+    pub3 = key3.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    require(bytes.fromhex(vdv['receipt_key']['seed_hex']) == hashlib.sha256(vdv['receipt_key']['seed_label'].encode()).digest()
+            and b64url(pub3) == vdv['receipt_key']['public_key_base64url'] and digest(pub3) == vdv['receipt_key']['fingerprint']
+            and digest(pub3) not in (v['fingerprint'], digest(pub2)), 'receipt test key vector')
+    rg = vdv['receipt_golden']
+    renv = parse(base64.b64decode(fixtures[rg['fixture']]['input']['envelope_base64'], validate=True))
+    require(renv['kind'] == rg['kind'] == 'version_delivery_receipt' and renv['fingerprint'] == vdv['receipt_key']['fingerprint']
+            and canonical(renv['subject']).hex() == rg['subject_canonical_hex']
+            and digest(RECEIPT_SUBJECT.encode() + b'\n' + canonical(renv['subject'])) == rg['subject_digest'] == renv['subject_digest']
+            and verify_envelope(renv, ENVELOPE_DOMAIN).hex() == rg['signing_input_hex'], 'receipt subject/signing vector')
+    # One representation, two ZIP writings: equal representation, different artifact bytes (PKG-VDELIV-081).
+    sv = vdv['shared_representation']
+    shared_roots = [package_root(fixtures[i]) for i in sv['fixtures']]
+    shared_reps = [parse(r[VD_EXT + 'representation.json']) for r in shared_roots]
+    zips = [base64.b64decode(fixtures[i]['input']['bytes_base64'], validate=True) for i in sv['fixtures']]
+    require(len(sv['fixtures']) == 2 and shared_roots[0] == shared_roots[1]
+            and all(r['representation_id'] == sv['representation_id'] and
+                    digest(REP_DOMAIN + canonical(r)) == sv['representation_digest'] for r in shared_reps)
+            and [digest(z) for z in zips] == sv['artifact_digests'] and zips[0] != zips[1]
+            and [n for n in (fixtures[i]['input']['kind'] for i in sv['fixtures'])] == ['zip', 'zip']
+            and next(c for c in manifest['fixtures'] if c['id'] == sv['fixtures'][0]).get('runs') == sv['runs'],
+            'shared representation vector')
+    dv = vdv['delivery_digest']
+    validate(dv['delivery'])
+    stripped = {k: x for k, x in dv['delivery'].items() if k not in DELIVERY_DIGEST_EXCLUDED}
+    require(dv['excluded_fields'] == sorted(DELIVERY_DIGEST_EXCLUDED) and all(k in dv['delivery'] for k in DELIVERY_DIGEST_EXCLUDED)
+            and canonical(stripped).hex() == dv['digest_input_canonical_hex']
+            and delivery_digest(dv['delivery']) == dv['delivery_digest'] == digest(canonical(stripped)), 'delivery digest vector')
+    # sender_profile has exactly one definition in both documents that carry it.
+    sp = [schemas[f'https://orbifabric.org/package/schemas/{n}.schema.json']['properties']['sender_profile']
+          for n in ('version-delivery-attachment.v1', 'delivery.v1')]
+    require(sp[0] == sp[1], 'sender_profile definition drift')
+    vd_cases = receipt_cases = 0
     for case in manifest['fixtures']:
         f = fixtures[case['id']]; e = f['expected']
+        if RECEIPT_LEVEL in case['levels']:
+            receipt_cases += 1
+            reasons, facts = receipt_check(f, validate)
+            require(reasons == set(e['reason_codes']) - {'OK'} and ('OK' in e['reason_codes']) == (not reasons)
+                    and all(e[k] == x for k, x in facts.items()), 'receipt result ' + f['id'])
+            continue
         pins = case.get('trust_pins', [])
         require(all(p['purpose'] in ('version_signature', 'representation_signature') for p in pins), 'trust pin purpose')
         t = package_root(f)
@@ -414,7 +520,7 @@ def main():
         if reasons or 'version_payload' in facts:
             require(reasons == set(e['reason_codes']) - {'OK'}, 'Version Delivery reasons ' + f['id'])
         if 'version_payload' not in facts:
-            require(e['version_payload'] == e['representation_signature'] == 'NOT_CHECKED'
+            require(e['version_payload'] == e['representation_signature'] == e['attachment'] == 'NOT_CHECKED'
                     and e['representation_identity'] == 'UNKNOWN', 'short circuit ' + f['id'])
             require(e['history_completeness'] != 'NOT_APPLICABLE' or e['representation'] == 'SINGLE_VERSION', 'scope ' + f['id'])
             if e['structure'] == 'INVALID' and e['representation'] != 'SINGLE_VERSION':
@@ -487,6 +593,10 @@ def main():
         for path, raw in t.items():
             if raw is not None and '/evidence/objects/' in path:
                 e = parse(raw);s = e['subject']
+                if e['kind'] == 'version_delivery_receipt':  # never embedded (PKG-VDELIV-065)
+                    require(f['expected']['evidence'] == 'INVALID' and 'INVALID_EVIDENCE' in f['expected']['reason_codes'],
+                            'embedded version_delivery_receipt must be evidence=INVALID')
+                    continue
                 _, expected = subject(t, s['package_version_id'])
                 require(s['version_subject_digest'] == expected, 'evidence version subject')
                 require(e['subject_digest'] == digest(s['schema'].encode() + b'\n' + canonical(s)), 'evidence digest')
@@ -499,14 +609,19 @@ def main():
         for p in a:
             if '/verification/versions/' in p: require(a[p] == b[p], 'evidence changed signature')
             if '/evidence/deliveries/' in p:
-                x, y = parse(a[p]), parse(b[p]); x.pop('evidence_refs'); y.pop('evidence_refs')
-                require(digest(canonical(x)) == digest(canonical(y)), 'evidence changed delivery digest')
+                require(delivery_digest(parse(a[p])) == delivery_digest(parse(b[p])), 'evidence changed delivery digest')
     vocab_check = assets[ROOT / 'vocabularies/core.v2.json']
     require(schemas['https://orbifabric.org/package/schemas/event.v1.schema.json']['properties']['type']['oneOf'][0]['enum'] == vocab_check['event_types'], 'event vocabulary drift')
+    require(schemas['https://orbifabric.org/package/schemas/evidence-envelope.v1.schema.json']['properties']['kind']['enum'] == vocab_check['evidence_kinds'], 'evidence kind vocabulary drift')
     for f in fixtures.values():
+        if f['input']['kind'] == 'version_delivery_receipt':
+            for dim, key in [('receipt', 'receipt'), ('receipt_representation', 'receipt_match'), ('receipt_artifact', 'receipt_match')]:
+                require(f['expected'][dim] in vocab_check[key], 'result vocabulary drift')
+            require(set(f['expected']['reason_codes']) <= set(vocab_check['reason_codes']), 'reason vocabulary drift')
+            continue
         for dim, key in [('recognition','recognition'), ('structure','structure'), ('working_state','working_states'), ('history_completeness','history_completeness'), ('signature','signature_states'), ('identity','identity_states'), ('evidence','evidence_states'), ('online','online_states'), ('committed_integrity','committed_integrity')]:
             require(f['expected'][dim] in vocab_check[key], 'result vocabulary drift')
-        for dim, key in [('representation', 'representation'), ('version_payload', 'version_payload'), ('representation_signature', 'representation_signature_states'), ('representation_identity', 'identity_states'), ('sealed_context', 'sealed_context')]:
+        for dim, key in [('representation', 'representation'), ('version_payload', 'version_payload'), ('representation_signature', 'representation_signature_states'), ('representation_identity', 'identity_states'), ('sealed_context', 'sealed_context'), ('attachment', 'attachment')]:
             if dim in f['expected']: require(f['expected'][dim] in vocab_check[key], 'result vocabulary drift')
         require(set(f['expected']['reason_codes']) <= set(vocab_check['reason_codes']), 'reason vocabulary drift')
     vocab = assets[ROOT / 'vocabularies/core.v2.json']
@@ -515,7 +630,7 @@ def main():
         require(profile['id'] in vocab['profiles'] and set(profile['required_capabilities']) <= set(vocab['capabilities']), 'profile references')
         require(set(profile.get('mutually_exclusive_profiles', [])) <= set(vocab['profiles']), 'profile exclusion references')
         for field in ['verification_clause', 'signature_policy_clause']: require(profile[field] in all_ids, 'profile clause')
-    print(f'PASS: {len(schemas)} schemas; {len(ids)} fixtures ({vd_cases} Version Delivery); {len(all_ids)} paired clauses; {schema_failures} expected schema rejection; canonical/hash/Ed25519 vectors; evidence invariants; representation bindings/signatures; local links.')
+    print(f'PASS: {len(schemas)} schemas; {len(ids)} fixtures ({vd_cases} Version Delivery, {receipt_cases} receipt); {len(all_ids)} paired clauses; {schema_failures} expected schema rejection; canonical/hash/Ed25519 vectors; evidence invariants; representation bindings/signatures; unsigned attachments; receipts; delivery digest; local links.')
     print('SDK conformance: NOT RUN. Product tests: NOT RUN. Remote CI: NOT RUN.')
 
 if __name__ == '__main__':

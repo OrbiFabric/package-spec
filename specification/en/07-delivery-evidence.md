@@ -22,7 +22,9 @@ A Complete Profile MAY store:
 
 [Exact contract](10-implementation-contracts.md): `PKG-CONTRACT-015`; verifier caches are not portable facts.
 
-`PKG-DELIVERY-010`: `delivery.json` SHOULD preserve portable business facts such as recipient, purpose, channel, and time and MUST avoid unnecessary secrets and credentials.
+`PKG-DELIVERY-010`: `delivery.json` SHOULD preserve portable business facts such as recipient, purpose, channel, and time and MUST avoid unnecessary secrets and credentials. It MAY contain the optional `title`, `message` and `sender_profile` (defined as in PKG-VDELIV-040): these are unsigned delivery information for display only and do not enter `delivery_digest` (PKG-CONTRACT-015), so changing them changes no receipt-bound Delivery fact and invalidates no signature or receipt. Hosts MUST label them as unsigned delivery information and MUST NOT identify the sender or the sender's public profile from them alone; they MUST NOT contain anything PKG-VDELIV-040 forbids either.
+
+Note: a full-history Package MAY omit `.packtell/evidence/deliveries/`; this clause only governs what is written when a delivery is embedded. A delivery record that exists only at the Host (for example an online delivery) need not be embedded, and `recipient` can be left out when one Package is handed to several recipients.
 
 `PKG-DELIVERY-011`: A signature used by a Delivery to prove the Package MUST ultimately reference/verify the Version Seal of the PackageVersion being delivered; it MUST NOT replace the Version Subject by signing ZIP bytes.
 
@@ -30,7 +32,7 @@ A Complete Profile MAY store:
 
 ## 3. Cloud Evidence
 
-`PKG-DELIVERY-020`: Cloud Anchor, Package Witness, Lifecycle Witness, and Delivery Verification Receipt MUST each use their own versioned schema, canonical subject, and signing-key purpose.
+`PKG-DELIVERY-020`: Cloud Anchor, Package Witness, Lifecycle Witness, and Delivery Verification Receipt MUST each use their own versioned schema, canonical subject, and signing-key purpose. Delivery receipts for single-version representations use kind `version_delivery_receipt` with version-delivery-receipt-subject.v1 ([chapter 12](12-version-delivery.md) section 8.1, PKG-VDELIV-065/066), not delivery-receipt-subject.v1; both delivery receipt kinds share the delivery-receipt signing-key purpose and are separated by their schemas.
 
 `PKG-DELIVERY-021`: Offline cryptographic validity and online current status MUST be reported separately; online states such as `revoked`, `invalidated`, or `compromised` MUST NOT be represented by rewriting historical signature bytes.
 
