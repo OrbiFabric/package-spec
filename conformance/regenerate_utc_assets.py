@@ -16,7 +16,7 @@ import zipfile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from check import ROOT, b64url, canonical, digest, parse, require, subject
+from check import ROOT, b64url, canonical, delivery_digest, digest, parse, require, subject
 
 SOURCE = '18d11e5c77c7336ac2be5db31a5d05b4e5e1da17'
 
@@ -101,7 +101,7 @@ def rebuild_tree(fixture, key):
             _, s['version_subject_digest'] = subject(tree, s['package_version_id'])
             if 'delivery_digest' in s:
                 delivery = parse(tree[f".packtell/evidence/deliveries/{s['delivery_id']}/delivery.json"])
-                s['delivery_digest'] = digest(canonical({k: v for k, v in delivery.items() if k != 'evidence_refs'}))
+                s['delivery_digest'] = delivery_digest(delivery)
             if 'event_digest' in s:
                 events = [parse(line) for line in tree['.packtell/history/events.ndjson'].splitlines()]
                 event, = [e for e in events if e['event_id'] == s['event_id']]
